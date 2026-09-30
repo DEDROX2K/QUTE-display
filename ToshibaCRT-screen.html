@@ -721,74 +721,85 @@
 
     .note-body {
       flex: 1 1 auto;
+      position: relative;
       color: var(--cyan);
       font-family: "Martian Mono", monospace;
       font-weight: 700;
       font-size: 32px;
       line-height: 1.5;
-    }
-
-    .note-body:empty::before {
-      content: attr(data-placeholder);
-      color: var(--text-dim);
-    }
-
-    /* Obsidian-style behavior: raw markdown while editing (source mode),
-       rendered HTML once you click away (preview mode). */
-    .note-body.markdown-preview {
       white-space: normal;
-      cursor: var(--text-cursor);
     }
 
-    .note-body.markdown-preview > *:first-child { margin-top: 0; }
-    .note-body.markdown-preview > *:last-child { margin-bottom: 0; }
+    /* Placeholder is an overlay (not a child ::before-on-:empty) because the
+       field always contains at least one .md-line div, even when blank. */
+    .note-body.is-empty::before {
+      content: attr(data-placeholder);
+      position: absolute;
+      top: 0;
+      left: 0;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
 
-    .note-body.markdown-preview h1,
-    .note-body.markdown-preview h2,
-    .note-body.markdown-preview h3 {
+    /* Obsidian-style live preview: every line renders as formatted markdown
+       except the one the caret is currently on, which shows raw source —
+       swapping the instant you move to another line. */
+    .md-line {
+      min-height: 1.5em;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .md-line-rendered > *:first-child { margin-top: 0; }
+    .md-line-rendered > *:last-child { margin-bottom: 0; }
+
+    .md-line-rendered h1,
+    .md-line-rendered h2,
+    .md-line-rendered h3 {
       color: var(--pink);
       font-family: "Orbitron", sans-serif;
       letter-spacing: 2px;
-      margin: 0.6em 0 0.3em;
+      margin: 0.2em 0;
     }
 
-    .note-body.markdown-preview strong { color: var(--pink); }
-    .note-body.markdown-preview em { color: var(--cyan); }
+    .md-line-rendered strong { color: var(--pink); }
+    .md-line-rendered em { color: var(--cyan); }
 
-    .note-body.markdown-preview code {
+    .md-line-rendered code {
       background: rgba(0, 255, 242, 0.12);
       border: 1px solid var(--cyan-dim);
       padding: 2px 8px;
       font-family: "Martian Mono", monospace;
     }
 
-    .note-body.markdown-preview pre {
+    .md-line-rendered pre {
       background: rgba(0, 255, 242, 0.08);
       border: 2px solid var(--cyan-dim);
       padding: 16px;
       overflow-x: auto;
     }
-    .note-body.markdown-preview pre code {
+    .md-line-rendered pre code {
       background: none;
       border: none;
       padding: 0;
     }
 
-    .note-body.markdown-preview blockquote {
+    .md-line-rendered blockquote {
       border-left: 4px solid var(--pink);
-      margin: 0.6em 0;
+      margin: 0;
       padding: 4px 0 4px 20px;
       color: var(--text-dim);
     }
 
-    .note-body.markdown-preview a {
+    .md-line-rendered a {
       color: var(--pink);
       text-decoration: underline;
     }
 
-    .note-body.markdown-preview ul,
-    .note-body.markdown-preview ol {
+    .md-line-rendered ul,
+    .md-line-rendered ol {
       padding-left: 1.3em;
+      margin: 0;
     }
 
     /* Custom thick caret — the native hairline caret disappears on the blurry
@@ -856,7 +867,7 @@
               <span id="clock">00:00:00</span>
               <div class="status-badge" id="themeBadge" title="Tap to switch skin">
                 <model-viewer
-                  src="./threeD/coin.glb"
+                  src="./threeD/Tintanic.glb"
                   alt="Rotating status emblem — tap to switch skin"
                   auto-rotate
                   rotation-per-second="18deg"
@@ -1039,6 +1050,34 @@
 
     // Custom thick caret, since the native hairline caret is invisible on
     // the blurry tube. Tracks whichever contenteditable field has focus.
+    //
+    // On an empty line (or an empty centered field, like the note title),
+    // Range.getClientRects() returns nothing to measure. The old fallback —
+    // the whole field's own bounding box — ignores text-align entirely, so
+    // on centered fields the caret visibly jumped to the far-left edge.
+    // Instead, measure a temporary zero-width marker inserted at the exact
+    // caret position, which respects centering and any other layout.
+    function measureCaretRect(range) {
+      const rects = range.getClientRects();
+      if (rects.length) {
+        const r = rects[0];
+        if (r.width > 0 || r.height > 0) return r;
+      }
+      const marker = document.createElement('span');
+      marker.textContent = '​';
+      const work = range.cloneRange();
+      work.insertNode(marker);
+      const rect = marker.getBoundingClientRect();
+      const after = document.createRange();
+      after.setStartAfter(marker);
+      after.collapse(true);
+      marker.remove();
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(after);
+      return rect;
+    }
+
     function updateFakeCaret() {
       const active = document.activeElement;
       if (!active || !active.isContentEditable) {
@@ -1052,9 +1091,10 @@
       }
       const range = sel.getRangeAt(0).cloneRange();
       range.collapse(true);
-      let rect = range.getClientRects()[0];
-      if (!rect || (rect.width === 0 && rect.height === 0 && rect.top === 0)) {
-        rect = active.getBoundingClientRect();
+      const rect = measureCaretRect(range);
+      if (!rect) {
+        fakeCaret.classList.remove('visible');
+        return;
       }
       fakeCaret.style.left = Math.round(rect.left) + 'px';
       fakeCaret.style.top = Math.round(rect.top) + 'px';
@@ -1124,25 +1164,216 @@
     function renderMarkdown(markdown) {
       if (!markdown.trim()) return '';
       if (!markdownParser) {
-        return '<p>' + markdown.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>') + '</p>';
+        return '<p>' + markdown.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>';
       }
       const unsafeHtml = markdownParser.parse(markdown);
       return window.DOMPurify ? window.DOMPurify.sanitize(unsafeHtml) : unsafeHtml;
     }
 
-    function showBodyPreview() {
-      const markdown = getNote(activeNoteId).body;
-      noteBodyField.classList.add('markdown-preview');
-      noteBodyField.removeAttribute('contenteditable');
-      noteBodyField.innerHTML = renderMarkdown(markdown);
+    // ---- Obsidian-style live-preview body editor --------------------------
+    // The field is a stack of one <div class="md-line"> per source line.
+    // Every line renders as formatted markdown EXCEPT the one the caret is
+    // currently on, which shows raw editable source — flipping the instant
+    // the caret moves to a different line (Enter, arrow keys, or a click).
+    let bodyActiveLine = -1;
+
+    function lineHtml(raw) {
+      return raw.trim() ? renderMarkdown(raw) : '<br>';
     }
 
-    function editBodySource() {
-      const markdown = getNote(activeNoteId).body;
-      noteBodyField.classList.remove('markdown-preview');
-      noteBodyField.contentEditable = 'true';
-      noteBodyField.textContent = markdown;
+    function getLineDivs() {
+      return Array.from(noteBodyField.children);
     }
+
+    function getBodySource() {
+      return getLineDivs().map((el) => el.dataset.raw ?? '').join('\n');
+    }
+
+    function syncBodyEmptyPlaceholder() {
+      const lines = getLineDivs();
+      const blank = lines.length <= 1 && (lines[0]?.dataset.raw ?? '') === '';
+      noteBodyField.classList.toggle('is-empty', blank);
+    }
+
+    function syncBodySourceAndSave() {
+      if (activeNoteId == null) return;
+      getNote(activeNoteId).body = getBodySource();
+      saveNotes();
+      refreshTabHeading(activeNoteId);
+      syncBodyEmptyPlaceholder();
+    }
+
+    function buildBodyLines(source) {
+      bodyActiveLine = -1;
+      noteBodyField.innerHTML = '';
+      for (const raw of source.split('\n')) {
+        const div = document.createElement('div');
+        div.className = 'md-line md-line-rendered';
+        div.dataset.raw = raw;
+        div.innerHTML = lineHtml(raw);
+        noteBodyField.appendChild(div);
+      }
+      syncBodyEmptyPlaceholder();
+    }
+
+    function setLineRendered(index) {
+      const el = getLineDivs()[index];
+      if (!el) return;
+      if (el.classList.contains('md-line-raw')) el.dataset.raw = el.textContent;
+      el.classList.remove('md-line-raw');
+      el.classList.add('md-line-rendered');
+      el.innerHTML = lineHtml(el.dataset.raw ?? '');
+    }
+
+    function setLineRaw(index) {
+      const el = getLineDivs()[index];
+      if (!el) return;
+      el.classList.add('md-line-raw');
+      el.classList.remove('md-line-rendered');
+      el.textContent = el.dataset.raw ?? '';
+    }
+
+    // position: 'start' | 'end' | a character offset
+    function placeCaretInLine(index, position) {
+      const el = getLineDivs()[index];
+      if (!el) return;
+      const textNode = el.firstChild || el.appendChild(document.createTextNode(''));
+      const len = textNode.textContent.length;
+      const offset = position === 'start' ? 0 : position === 'end' ? len : Math.max(0, Math.min(position, len));
+      const range = document.createRange();
+      range.setStart(textNode, offset);
+      range.collapse(true);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      noteBodyField.focus();
+      updateFakeCaret();
+    }
+
+    function activateLine(index, caretPos) {
+      if (index === bodyActiveLine) return;
+      if (bodyActiveLine !== -1) setLineRendered(bodyActiveLine);
+      bodyActiveLine = index;
+      if (index !== -1) {
+        setLineRaw(index);
+        placeCaretInLine(index, caretPos);
+      }
+    }
+
+    function finalizeBodyEditing() {
+      if (bodyActiveLine !== -1) {
+        setLineRendered(bodyActiveLine);
+        bodyActiveLine = -1;
+      }
+    }
+
+    // Clicking a rendered line takes over caret placement entirely (the
+    // native click would otherwise land inside the rendered HTML, which
+    // has no meaningful mapping back to raw markdown offsets).
+    noteBodyField.addEventListener('mousedown', (e) => {
+      let target = e.target.closest('.md-line');
+      const lines = getLineDivs();
+
+      if (!target) {
+        // Clicked in empty space below the last line — land at its end.
+        target = lines[lines.length - 1];
+        if (!target) return;
+        e.preventDefault();
+        activateLine(lines.length - 1, 'end');
+        return;
+      }
+
+      if (target.classList.contains('md-line-raw')) return; // already editable
+
+      const index = lines.indexOf(target);
+      const raw = target.dataset.raw || '';
+      const rect = target.getBoundingClientRect();
+      const ratio = rect.width ? (e.clientX - rect.left) / rect.width : 0;
+      const approxOffset = Math.round(Math.max(0, Math.min(1, ratio)) * raw.length);
+      e.preventDefault();
+      activateLine(index, approxOffset);
+    });
+
+    noteBodyField.addEventListener('keydown', (e) => {
+      if (bodyActiveLine === -1) return;
+      const lines = getLineDivs();
+      const el = lines[bodyActiveLine];
+      if (!el) return;
+      const sel = window.getSelection();
+      const collapsed = sel.rangeCount ? sel.getRangeAt(0).collapsed : true;
+      const offset = sel.rangeCount ? sel.getRangeAt(0).startOffset : 0;
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const raw = el.textContent;
+        const left = raw.slice(0, offset);
+        const right = raw.slice(offset);
+        const currentIndex = bodyActiveLine;
+        el.dataset.raw = left;
+        setLineRendered(currentIndex);
+        const newDiv = document.createElement('div');
+        newDiv.className = 'md-line md-line-rendered';
+        newDiv.dataset.raw = right;
+        newDiv.innerHTML = lineHtml(right);
+        el.after(newDiv);
+        bodyActiveLine = -1;
+        activateLine(currentIndex + 1, 'start');
+        syncBodySourceAndSave();
+        return;
+      }
+
+      if (e.key === 'Backspace' && collapsed && offset === 0 && bodyActiveLine > 0) {
+        e.preventDefault();
+        const prevIndex = bodyActiveLine - 1;
+        const prevEl = lines[prevIndex];
+        const prevRaw = prevEl.dataset.raw ?? prevEl.textContent;
+        const joinAt = prevRaw.length;
+        el.remove();
+        prevEl.dataset.raw = prevRaw + el.textContent;
+        bodyActiveLine = -1;
+        activateLine(prevIndex, joinAt);
+        syncBodySourceAndSave();
+        return;
+      }
+
+      if (e.key === 'Delete' && collapsed && offset === el.textContent.length && bodyActiveLine < lines.length - 1) {
+        e.preventDefault();
+        const nextEl = lines[bodyActiveLine + 1];
+        const nextRaw = nextEl.dataset.raw ?? nextEl.textContent;
+        const joinAt = el.textContent.length;
+        nextEl.remove();
+        el.dataset.raw = el.textContent + nextRaw;
+        el.textContent = el.dataset.raw;
+        placeCaretInLine(bodyActiveLine, joinAt);
+        syncBodySourceAndSave();
+        return;
+      }
+
+      if (e.key === 'ArrowDown' && bodyActiveLine < lines.length - 1) {
+        e.preventDefault();
+        activateLine(bodyActiveLine + 1, 'start');
+        return;
+      }
+
+      if (e.key === 'ArrowUp' && bodyActiveLine > 0) {
+        e.preventDefault();
+        activateLine(bodyActiveLine - 1, 'end');
+        return;
+      }
+    });
+
+    noteBodyField.addEventListener('input', () => {
+      if (bodyActiveLine === -1) return;
+      const el = getLineDivs()[bodyActiveLine];
+      if (el) el.dataset.raw = el.textContent;
+      syncBodySourceAndSave();
+      updateFakeCaret();
+    });
+
+    noteBodyField.addEventListener('blur', () => {
+      finalizeBodyEditing();
+      syncBodySourceAndSave();
+    });
 
     // The popout tooltip shown when a tab extrudes on hover.
     function notePreview(id) {
@@ -1169,7 +1400,7 @@
       noteCardSlot.textContent = 'NOTE_0' + id;
       noteTitleField.textContent = note.title;
       noteSubtitleField.textContent = note.subtitle;
-      showBodyPreview();
+      buildBodyLines(note.body);
       notesDock.querySelectorAll('.note-tab').forEach((tab) => {
         tab.classList.toggle('active', tab.dataset.note === id);
       });
@@ -1177,6 +1408,7 @@
     }
 
     function showChecklist() {
+      finalizeBodyEditing();
       viewsTrack.classList.remove('show-notes');
       notesDock.querySelectorAll('.note-tab').forEach((tab) => tab.classList.remove('active'));
       activeNoteId = null;
@@ -1188,12 +1420,39 @@
         if (activeNoteId === id) {
           showChecklist();
         } else {
+          finalizeBodyEditing();
           showNotes(id);
         }
       });
     });
 
     notesReturn.addEventListener('click', showChecklist);
+
+    // Single-line fields: Enter advances to the next field instead of
+    // inserting a line break, mirroring the original CRT app's book editor.
+    function focusFieldStart(field) {
+      field.focus();
+      const range = document.createRange();
+      range.selectNodeContents(field);
+      range.collapse(true);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      updateFakeCaret();
+    }
+
+    noteTitleField.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        focusFieldStart(noteSubtitleField);
+      }
+    });
+    noteSubtitleField.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        activateLine(0, 'start');
+      }
+    });
 
     noteTitleField.addEventListener('input', () => {
       if (activeNoteId == null) return;
@@ -1205,30 +1464,6 @@
       if (activeNoteId == null) return;
       getNote(activeNoteId).subtitle = noteSubtitleField.textContent;
       saveNotes();
-    });
-
-    // Obsidian-style toggle: click into the rendered preview to get raw
-    // markdown back; leaving the field renders it again.
-    noteBodyField.addEventListener('click', () => {
-      if (activeNoteId == null || noteBodyField.isContentEditable) return;
-      editBodySource();
-      noteBodyField.focus();
-      const range = document.createRange();
-      range.selectNodeContents(noteBodyField);
-      range.collapse(false);
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-    });
-    noteBodyField.addEventListener('input', () => {
-      if (activeNoteId == null) return;
-      getNote(activeNoteId).body = noteBodyField.textContent;
-      saveNotes();
-      refreshTabHeading(activeNoteId);
-    });
-    noteBodyField.addEventListener('blur', () => {
-      if (activeNoteId == null) return;
-      showBodyPreview();
     });
 
     [noteTitleField, noteSubtitleField, noteBodyField].forEach((field) => {
