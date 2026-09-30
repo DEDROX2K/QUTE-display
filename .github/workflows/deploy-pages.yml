@@ -28,7 +28,8 @@ jobs:
       - name: Prepare public site
         run: |
           mkdir -p _site/Fonts _site/threeD
-          cp index.html style.css app.js _site/
+          cp BlkNwit-screen.html style.css app.js _site/
+          cp BlkNwit-screen.html _site/index.html
           cp Fonts/Alpenkreuzer.ttf Fonts/VCR.ttf _site/Fonts/
           cp threeD/coin.glb _site/threeD/
       - name: Upload site artifact

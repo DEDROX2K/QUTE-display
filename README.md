@@ -6,13 +6,13 @@ QUTE Display is a CRT-inspired desktop dashboard for checklists, notes, music co
 
 ## Get started
 
-Open `index.html` in a modern browser, or serve the directory locally:
+Open `BlkNwit-screen.html` in a modern browser, or serve the directory locally:
 
 ```sh
 python -m http.server 8000
 ```
 
-Then visit `http://localhost:8000`. The optional Windows notification and media bridge starts with `bridge/start-bridge.bat`.
+Then visit `http://localhost:8000/BlkNwit-screen.html`. The optional Windows notification and media bridge starts with `bridge/start-bridge.bat`.
 
 GitHub Pages deploys a minimal browser bundle automatically when `main` is updated. In the repository settings, set **Pages → Source** to **GitHub Actions** once the workflow has been pushed.
 
@@ -20,7 +20,8 @@ GitHub Pages deploys a minimal browser bundle automatically when `main` is updat
 
 | Path | Purpose |
 | --- | --- |
-| `index.html`, `style.css`, `app.js` | The browser application |
+| `BlkNwit-screen.html`, `style.css`, `app.js` | The browser application, tuned for the B/W CRT |
+| `ToshibaCRT-screen.html` | Alignment page for the Toshiba C-690B color CRT |
 | `bridge/` | Optional Windows notification and media bridge |
 | `threeD/` | 3D models and audio used by the interface |
 | `Fonts/` | Local typography assets |

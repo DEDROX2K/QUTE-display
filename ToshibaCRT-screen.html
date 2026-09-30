@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Toshiba C-690B Alignment</title>
+  <style>
+    :root {
+      /* Edit these four in DevTools (Elements > :root) to move/resize the box. */
+      --box-top: 40px;
+      --box-left: 40px;
+      --box-width: 560px;
+      --box-height: 400px;
+      --box-border: 4px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    /* Full-bleed reference grid so screen edges/curvature are easy to see. */
+    .field {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, #1a1a1a 1px, transparent 1px),
+        linear-gradient(to bottom, #1a1a1a 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    #alignmentBox {
+      position: fixed;
+      top: var(--box-top);
+      left: var(--box-left);
+      width: var(--box-width);
+      height: var(--box-height);
+      border: var(--box-border) solid red;
+      background: transparent;
+    }
+
+    /* Midpoint tick marks on every edge, for eyeballing left/right/top/bottom bezel clearance. */
+    .tick {
+      position: absolute;
+      background: red;
+    }
+    .tick-top    { top: -14px; left: 50%; width: 2px; height: 14px; transform: translateX(-50%); }
+    .tick-bottom { bottom: -14px; left: 50%; width: 2px; height: 14px; transform: translateX(-50%); }
+    .tick-left   { left: -14px; top: 50%; width: 14px; height: 2px; transform: translateY(-50%); }
+    .tick-right  { right: -14px; top: 50%; width: 14px; height: 2px; transform: translateY(-50%); }
+
+    /* Corner crosshairs to line up against the visible screen corners. */
+    .corner {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      pointer-events: none;
+    }
+    .corner::before, .corner::after {
+      content: "";
+      position: absolute;
+      background: red;
+    }
+    .corner::before { width: 100%; height: 2px; top: 50%; left: 0; transform: translateY(-50%); }
+    .corner::after  { height: 100%; width: 2px; left: 50%; top: 0; transform: translateX(-50%); }
+    .corner-tl { top: -12px; left: -12px; }
+    .corner-tr { top: -12px; right: -12px; }
+    .corner-bl { bottom: -12px; left: -12px; }
+    .corner-br { bottom: -12px; right: -12px; }
+
+    #readout {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      z-index: 10;
+      font: 12px/1.5 "Consolas", "Courier New", monospace;
+      color: #0f0;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 8px 10px;
+      border: 1px solid #0f0;
+      white-space: pre;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="field" aria-hidden="true"></div>
+
+  <div id="alignmentBox">
+    <span class="tick tick-top"></span>
+    <span class="tick tick-bottom"></span>
+    <span class="tick tick-left"></span>
+    <span class="tick tick-right"></span>
+    <span class="corner corner-tl"></span>
+    <span class="corner corner-tr"></span>
+    <span class="corner corner-bl"></span>
+    <span class="corner corner-br"></span>
+  </div>
+
+  <pre id="readout"></pre>
+
+  <script>
+    // Live readout of the box's on-screen geometry, so exact px values are easy to report back.
+    // Nudge with arrow keys (Shift = 10px) as a shortcut to editing the :root vars in DevTools.
+    const box = document.getElementById('alignmentBox');
+    const readout = document.getElementById('readout');
+    const root = document.documentElement.style;
+
+    function currentVars() {
+      const cs = getComputedStyle(document.documentElement);
+      return {
+        top: parseFloat(cs.getPropertyValue('--box-top')),
+        left: parseFloat(cs.getPropertyValue('--box-left')),
+        width: parseFloat(cs.getPropertyValue('--box-width')),
+        height: parseFloat(cs.getPropertyValue('--box-height')),
+      };
+    }
+
+    function render() {
+      const rect = box.getBoundingClientRect();
+      const vars = currentVars();
+      readout.textContent =
+        `top:    ${Math.round(rect.top)}px\n` +
+        `left:   ${Math.round(rect.left)}px\n` +
+        `right:  ${Math.round(window.innerWidth - rect.right)}px\n` +
+        `bottom: ${Math.round(window.innerHeight - rect.bottom)}px\n` +
+        `width:  ${Math.round(rect.width)}px\n` +
+        `height: ${Math.round(rect.height)}px\n\n` +
+        `--box-top: ${vars.top}px;\n` +
+        `--box-left: ${vars.left}px;\n` +
+        `--box-width: ${vars.width}px;\n` +
+        `--box-height: ${vars.height}px;`;
+    }
+
+    new ResizeObserver(render).observe(box);
+    new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    window.addEventListener('resize', render);
+
+    window.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 10 : 1;
+      const vars = currentVars();
+      switch (e.key) {
+        case 'ArrowUp':    root.setProperty('--box-top', (vars.top - step) + 'px'); break;
+        case 'ArrowDown':  root.setProperty('--box-top', (vars.top + step) + 'px'); break;
+        case 'ArrowLeft':  root.setProperty('--box-left', (vars.left - step) + 'px'); break;
+        case 'ArrowRight': root.setProperty('--box-left', (vars.left + step) + 'px'); break;
+        case 'w': root.setProperty('--box-height', Math.max(0, vars.height - step) + 'px'); break;
+        case 's': root.setProperty('--box-height', (vars.height + step) + 'px'); break;
+        case 'a': root.setProperty('--box-width', Math.max(0, vars.width - step) + 'px'); break;
+        case 'd': root.setProperty('--box-width', (vars.width + step) + 'px'); break;
+        default: return;
+      }
+      e.preventDefault();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
