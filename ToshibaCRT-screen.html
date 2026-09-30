@@ -16,14 +16,41 @@
       --box-width: 1300px;
       --box-height: 980px;
       --pad: 36px 26px 36px 76px;
+    }
 
+    /* ---- Skins ----------------------------------------------------------
+       Every color in the page is one of these five variables. Switching
+       #screen's data-theme swaps the whole look in one place. Tap the 3D
+       badge in the header to cycle: neon -> matrix -> light -> neon. */
+    #screen,
+    #screen[data-theme="neon"] {
       --bg: #030006;
+      --panel-bg: linear-gradient(165deg, #05010c 0%, #0c0018 60%, #12002a 100%);
       --cyan: #00fff2;
       --cyan-dim: #0a4d49;
       --pink: #ff2bd6;
       --red: #ff1f43;
-      --green: #39ff6a;
       --text-dim: #3d4a49;
+    }
+
+    #screen[data-theme="matrix"] {
+      --bg: #000500;
+      --panel-bg: linear-gradient(165deg, #000f03 0%, #011a06 60%, #012b08 100%);
+      --cyan: #00ff41;
+      --cyan-dim: #0a3d1a;
+      --pink: #9dff33;
+      --red: #ff5c3d;
+      --text-dim: #1f4d29;
+    }
+
+    #screen[data-theme="light"] {
+      --bg: #f3efe2;
+      --panel-bg: linear-gradient(165deg, #ffffff 0%, #f3eefb 60%, #efe6f7 100%);
+      --cyan: #0a6d63;
+      --cyan-dim: #c9c2ae;
+      --pink: #ff2fa8;
+      --red: #c81e3a;
+      --text-dim: #9a9483;
     }
 
     * { box-sizing: border-box; }
@@ -53,6 +80,7 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      transition: background 0.3s ease;
     }
 
     /* Ambient screen glare — a quick light sweep, not a permanent effect. */
@@ -63,6 +91,7 @@
       background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.22) 50%, transparent 58%);
       opacity: 0;
       transform: translateX(-120%);
+      z-index: 80;
     }
     .glare.flash {
       animation: glareSweep 550ms ease-out;
@@ -87,6 +116,7 @@
       pointer-events: none;
       transform-origin: left center;
       transform: rotate(var(--angle, -20deg)) translateX(0);
+      z-index: 80;
     }
     .shooting-star.active {
       animation: shoot 900ms ease-out;
@@ -117,50 +147,10 @@
       50% { opacity: 1; }
     }
 
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-bottom: 26px;
-      border-bottom: 3px solid var(--red);
-      flex: 0 0 auto;
-    }
-
-    #title {
-      position: relative;
-      font-family: "Orbitron", sans-serif;
-      font-weight: 900;
-      font-size: 76px;
-      letter-spacing: 10px;
-      color: var(--cyan);
-      text-shadow: 0 0 2px var(--cyan);
-      margin: 0;
-    }
-
-    #title::before,
-    #title::after {
-      content: attr(data-text);
-      position: absolute;
-      inset: 0;
-      opacity: 0;
-    }
-
-    /* Runs forever — brief glitch pulses on an idle loop, not a one-shot. */
-    #title {
-      animation: titleJitter 4s infinite;
-    }
-    #title::before {
-      color: var(--red);
-      clip-path: inset(0 0 55% 0);
-      animation: glitchShiftA 4s infinite;
-    }
-    #title::after {
-      color: var(--pink);
-      clip-path: inset(50% 0 0 0);
-      animation: glitchShiftB 4.6s infinite;
-    }
-
-    @keyframes titleJitter {
+    /* Glitch — runs forever as an idle loop with brief pulses, not a one-shot.
+       Shared by the title and every task line (paused while a line is being
+       edited, and staggered per-row so they don't all glitch in unison). */
+    @keyframes glitchJitter {
       0%, 91%, 100% { transform: translate(0, 0) skewX(0deg); }
       92% { transform: translate(-3px, 1px) skewX(2deg); }
       93% { transform: translate(3px, -1px) skewX(-2deg); }
@@ -180,25 +170,132 @@
       94% { opacity: 0.85; transform: translate(3px, 1px); }
     }
 
+    .views-viewport {
+      flex: 1 1 auto;
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .views-track {
+      display: flex;
+      width: 200%;
+      height: 100%;
+      transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .views-track.show-notes {
+      transform: translateX(-50%);
+    }
+
+    .view {
+      width: 50%;
+      flex: 0 0 50%;
+      height: 100%;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 26px;
+      border-bottom: 3px solid var(--red);
+      flex: 0 0 auto;
+    }
+
+    #title {
+      position: relative;
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      font-size: 76px;
+      letter-spacing: 10px;
+      color: var(--cyan);
+      text-shadow: 0 0 2px var(--cyan);
+      margin: 0;
+      animation: glitchJitter 4s infinite;
+    }
+
+    #title::before,
+    #title::after {
+      content: attr(data-text);
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+    }
+    #title::before {
+      color: var(--red);
+      clip-path: inset(0 0 55% 0);
+      animation: glitchShiftA 4s infinite;
+    }
+    #title::after {
+      color: var(--pink);
+      clip-path: inset(50% 0 0 0);
+      animation: glitchShiftB 4.6s infinite;
+    }
+
     .header-right {
       display: flex;
       align-items: center;
-      gap: 26px;
+      gap: 22px;
+    }
+
+    /* Random-burst rotating dial, ported from the original checklist's
+       engine-rotor indicator — spins in irregular bursts, not a real clock. */
+    .header-clock {
+      flex: 0 0 auto;
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .header-clock-dial {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: #000;
+      border: 3px solid var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+    }
+
+    .header-clock-hand {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 22px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--pink);
+      box-shadow: 0 0 6px var(--pink);
+      transform-origin: 4px 50%;
+      transform: translate(-10%, -50%) rotate(0deg);
+      will-change: transform;
     }
 
     .status-badge {
       flex: 0 0 auto;
-      width: 160px;
+      width: 108px;
       height: 108px;
-      /* border: 3px solid var(--cyan); */
-      background: #ff0000;
+      border: 3px solid var(--cyan);
+      background: #000;
       overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.2s ease;
     }
+
+    .status-badge:hover { box-shadow: 0 0 14px var(--cyan); }
+    .status-badge:active { transform: scale(0.93); }
 
     .status-badge model-viewer {
       width: 100%;
       height: 100%;
       --poster-color: transparent;
+      pointer-events: none;
     }
 
     #clock {
@@ -273,11 +370,11 @@
       transition: border-color 0.15s ease, background 0.15s ease, filter 0.2s ease;
     }
 
-    /* Spotlight: the hovered row goes solid neon green with black text/icons,
+    /* Spotlight: the hovered row goes solid neon pink with black text/icons,
        everything else on screen softens out of focus around it. */
     .item:hover {
-      border-left-color: var(--green);
-      background: var(--green);
+      border-left-color: var(--pink);
+      background: var(--pink);
     }
     .item:hover .text,
     .item:hover .del {
@@ -296,8 +393,8 @@
       transition: filter 0.2s ease;
     }
 
-    #screen:has(.item:hover) > header,
-    #screen:has(.item:hover) > #inputRow,
+    #screen:has(.item:hover) > .views-viewport header,
+    #screen:has(.item:hover) > .views-viewport #inputRow,
     #screen:has(.item:hover) > .corner,
     #list:has(.item:hover) > .item:not(:hover) {
       filter: blur(4px);
@@ -346,10 +443,17 @@
       overflow-wrap: anywhere;
       outline: none;
       caret-color: transparent;
+      animation: glitchJitter 4s infinite;
     }
+
+    .item:nth-child(4n+1) .text { animation-delay: 0s; }
+    .item:nth-child(4n+2) .text { animation-delay: -1s; }
+    .item:nth-child(4n+3) .text { animation-delay: -2s; }
+    .item:nth-child(4n+4) .text { animation-delay: -3s; }
 
     .text:focus {
       background: rgba(0, 255, 242, 0.06);
+      animation-play-state: paused;
     }
 
     .item.done .text {
@@ -359,7 +463,7 @@
     }
 
     /* Higher specificity than .item.done rules above, so hovering a done
-       row still shows black text/icons on the green highlight. */
+       row still shows black text/icons on the pink highlight. */
     .item.done:hover .text { color: #000; }
     .item.done:hover .box { border-color: #000; }
     .item.done:hover .box::after { background: #000; }
@@ -388,7 +492,9 @@
       padding: 40px 4px;
     }
 
-    /* Notebook dock — neon cards that pop out from the right edge. */
+    /* Notebook dock — always-visible neon tabs on the right edge. Clicking
+       one pages the whole screen over to a full notes view (retro-menu
+       style), rather than dropping an overlay on top of the checklist. */
     .notes-dock {
       position: absolute;
       top: 50%;
@@ -415,7 +521,7 @@
       cursor: pointer;
       clip-path: polygon(0 12px, 12px 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
       box-shadow: 0 0 0 rgba(0, 255, 242, 0);
-      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.1s ease;
     }
 
     .note-tab:hover,
@@ -426,41 +532,61 @@
       box-shadow: 0 0 14px var(--pink), 0 0 28px rgba(255, 43, 214, 0.6);
     }
 
+    .note-tab:active {
+      transform: scale(0.94);
+    }
+
+    /* The notes view itself now fills the whole second "page" of the
+       sliding track, so the card is a full panel rather than a drawer. */
+    .notes-view {
+      padding-left: 0;
+    }
+
     .note-card {
-      position: absolute;
-      top: 0;
-      right: 0;
-      width: 460px;
+      width: 100%;
       height: 100%;
-      background: linear-gradient(165deg, #05010c 0%, #0c0018 60%, #12002a 100%);
-      border-left: 3px solid var(--pink);
-      box-shadow: -10px 0 50px rgba(255, 43, 214, 0.4), inset 0 0 80px rgba(0, 255, 242, 0.06);
+      background: var(--panel-bg);
+      border: 3px solid var(--pink);
+      box-shadow: 0 0 50px rgba(255, 43, 214, 0.35), inset 0 0 80px rgba(0, 255, 242, 0.06);
       clip-path: polygon(28px 0, 100% 0, 100% 100%, 0 100%, 0 28px);
-      transform: translateX(105%);
-      transition: transform 0.4s cubic-bezier(0.2, 0.85, 0.25, 1);
       display: flex;
       flex-direction: column;
       padding: 32px;
-      z-index: 60;
       animation: cardBorderGlow 3s ease-in-out infinite;
     }
 
-    .note-card.open {
-      transform: translateX(0);
-    }
-
     @keyframes cardBorderGlow {
-      0%, 100% { box-shadow: -10px 0 50px rgba(255, 43, 214, 0.4), inset 0 0 80px rgba(0, 255, 242, 0.06); }
-      50% { box-shadow: -10px 0 70px rgba(0, 255, 242, 0.45), inset 0 0 90px rgba(255, 43, 214, 0.1); }
+      0%, 100% { box-shadow: 0 0 50px rgba(255, 43, 214, 0.35), inset 0 0 80px rgba(0, 255, 242, 0.06); }
+      50% { box-shadow: 0 0 70px rgba(0, 255, 242, 0.4), inset 0 0 90px rgba(255, 43, 214, 0.1); }
     }
 
     .note-card-head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 22px;
       border-bottom: 2px solid var(--cyan);
       padding-bottom: 16px;
       margin-bottom: 22px;
+    }
+
+    .note-card-back {
+      flex: 0 0 auto;
+      background: none;
+      border: 2px solid var(--cyan);
+      color: var(--cyan);
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      font-size: 18px;
+      letter-spacing: 2px;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .note-card-back:hover {
+      color: #000;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
     }
 
     .note-card-title {
@@ -472,30 +598,13 @@
       text-shadow: 0 0 10px var(--pink);
     }
 
-    .note-card-close {
-      width: 40px;
-      height: 40px;
-      background: none;
-      border: 2px solid var(--red);
-      color: var(--red);
-      font-family: "Orbitron", sans-serif;
-      font-weight: 900;
-      font-size: 22px;
-      cursor: pointer;
-      transition: box-shadow 0.15s ease;
-    }
-
-    .note-card-close:hover {
-      box-shadow: 0 0 12px var(--red);
-    }
-
     .note-card-body {
       flex: 1 1 auto;
       overflow-y: auto;
       color: var(--cyan);
       font-family: "Chakra Petch", sans-serif;
       font-weight: 600;
-      font-size: 28px;
+      font-size: 30px;
       line-height: 1.5;
       outline: none;
       caret-color: transparent;
@@ -533,46 +642,13 @@
   </style>
 </head>
 <body>
-  <div id="screen">
+  <div id="screen" data-theme="neon">
     <span class="corner corner-tl"></span>
     <span class="corner corner-tr"></span>
     <span class="corner corner-bl"></span>
     <span class="corner corner-br"></span>
     <div class="glare" id="glare"></div>
     <div class="shooting-star" id="shootingStar"></div>
-
-    <header>
-      <h1 id="title" data-text="CHECKLIST">CHECKLIST</h1>
-      <div class="header-right">
-        <span id="clock">00:00:00</span>
-        <div class="status-badge">
-          <model-viewer
-            src="./threeD/coin.glb"
-            alt="Rotating status emblem"
-            auto-rotate
-            rotation-per-second="18deg"
-            disable-pan
-            disable-zoom
-            disable-tap
-            interaction-prompt="none"
-            shadow-intensity="0"
-            shadow-softness="0"
-            exposure="0"
-            lighting-intensity="0"
-            environment-image="neutral"
-            camera-orbit="30deg 78deg auto"
-            field-of-view="28deg">
-          </model-viewer>
-        </div>
-      </div>
-    </header>
-
-    <div id="inputRow">
-      <span id="prompt">&gt;</span>
-      <div id="taskInput" contenteditable="true" spellcheck="false" data-placeholder="ADD TASK..." role="textbox" aria-label="Add task"></div>
-    </div>
-
-    <div id="list"></div>
 
     <div class="notes-dock" id="notesDock">
       <button class="note-tab" type="button" data-note="1">NOTE_01</button>
@@ -581,13 +657,59 @@
       <button class="note-tab" type="button" data-note="4">NOTE_04</button>
     </div>
 
-    <aside class="note-card" id="noteCard" aria-hidden="true">
-      <div class="note-card-head">
-        <span class="note-card-title" id="noteCardTitle">NOTE_01</span>
-        <button class="note-card-close" id="noteCardClose" type="button" aria-label="Close note">&times;</button>
+    <div class="views-viewport">
+      <div class="views-track" id="viewsTrack">
+        <section class="view checklist-view" aria-label="Checklist">
+          <header>
+            <h1 id="title" data-text="CHECKLIST">CHECKLIST</h1>
+            <div class="header-right">
+              <div class="header-clock" aria-hidden="true">
+                <div class="header-clock-dial">
+                  <div class="header-clock-hand" id="rotorHand"></div>
+                </div>
+              </div>
+              <span id="clock">00:00:00</span>
+              <div class="status-badge" id="themeBadge" title="Tap to switch skin">
+                <model-viewer
+                  src="./threeD/coin.glb"
+                  alt="Rotating status emblem — tap to switch skin"
+                  auto-rotate
+                  rotation-per-second="18deg"
+                  disable-pan
+                  disable-zoom
+                  disable-tap
+                  interaction-prompt="none"
+                  shadow-intensity="0"
+                  shadow-softness="0"
+                  exposure="0"
+                  lighting-intensity="0"
+                  environment-image="neutral"
+                  camera-orbit="30deg 78deg auto"
+                  field-of-view="28deg">
+                </model-viewer>
+              </div>
+            </div>
+          </header>
+
+          <div id="inputRow">
+            <span id="prompt">&gt;</span>
+            <div id="taskInput" contenteditable="true" spellcheck="false" data-placeholder="ADD TASK..." role="textbox" aria-label="Add task"></div>
+          </div>
+
+          <div id="list"></div>
+        </section>
+
+        <section class="view notes-view" aria-label="Notes">
+          <div class="note-card" id="noteCard">
+            <div class="note-card-head">
+              <button class="note-card-back" id="notesReturn" type="button">&lsaquo; CHECKLIST</button>
+              <span class="note-card-title" id="noteCardTitle">NOTE_01</span>
+            </div>
+            <div class="note-card-body" id="noteCardBody" contenteditable="true" spellcheck="false" data-placeholder="WRITE HERE..." role="textbox" aria-label="Note contents"></div>
+          </div>
+        </section>
       </div>
-      <div class="note-card-body" id="noteCardBody" contenteditable="true" spellcheck="false" data-placeholder="WRITE HERE..." role="textbox" aria-label="Note contents"></div>
-    </aside>
+    </div>
   </div>
 
   <div class="fake-caret" id="fakeCaret"></div>
@@ -682,7 +804,6 @@
         row.appendChild(del);
         listEl.appendChild(row);
       }
-
     }
 
     function addItem(text) {
@@ -717,7 +838,8 @@
     });
 
     // Keep the add-task field focused for fast typing, but never steal focus
-    // away from a task that's actively being edited or selected.
+    // away from a task that's actively being edited or selected, or from
+    // the notes panel / dock.
     document.body.addEventListener('click', (e) => {
       if (e.target === inputEl) return;
       if (e.target.closest('.text')) return;
@@ -766,13 +888,14 @@
     listEl.addEventListener('focus', refreshCaretSoon, true);
     listEl.addEventListener('blur', refreshCaretSoon, true);
 
-    // Notebook dock: neon cards on the right edge, one open at a time.
+    // Notebook: tabs are always visible; picking one pages the whole screen
+    // over to a full notes view, like switching screens in a retro game.
     const NOTES_KEY = 'toshibaCrtNotes';
     const notesDock = document.getElementById('notesDock');
-    const noteCard = document.getElementById('noteCard');
+    const viewsTrack = document.getElementById('viewsTrack');
     const noteCardTitle = document.getElementById('noteCardTitle');
     const noteCardBody = document.getElementById('noteCardBody');
-    const noteCardClose = document.getElementById('noteCardClose');
+    const notesReturn = document.getElementById('notesReturn');
 
     let notes = {};
     try {
@@ -790,20 +913,18 @@
       }
     }
 
-    function openNote(id) {
+    function showNotes(id) {
       activeNoteId = id;
       noteCardTitle.textContent = 'NOTE_0' + id;
       noteCardBody.textContent = notes[id] || '';
-      noteCard.classList.add('open');
-      noteCard.setAttribute('aria-hidden', 'false');
       notesDock.querySelectorAll('.note-tab').forEach((tab) => {
         tab.classList.toggle('active', tab.dataset.note === id);
       });
+      viewsTrack.classList.add('show-notes');
     }
 
-    function closeNote() {
-      noteCard.classList.remove('open');
-      noteCard.setAttribute('aria-hidden', 'true');
+    function showChecklist() {
+      viewsTrack.classList.remove('show-notes');
       notesDock.querySelectorAll('.note-tab').forEach((tab) => tab.classList.remove('active'));
       activeNoteId = null;
     }
@@ -812,14 +933,14 @@
       tab.addEventListener('click', () => {
         const id = tab.dataset.note;
         if (activeNoteId === id) {
-          closeNote();
+          showChecklist();
         } else {
-          openNote(id);
+          showNotes(id);
         }
       });
     });
 
-    noteCardClose.addEventListener('click', closeNote);
+    notesReturn.addEventListener('click', showChecklist);
 
     noteCardBody.addEventListener('input', () => {
       if (activeNoteId == null) return;
@@ -829,6 +950,33 @@
     noteCardBody.addEventListener('input', updateFakeCaret);
     noteCardBody.addEventListener('focus', refreshCaretSoon);
     noteCardBody.addEventListener('blur', refreshCaretSoon);
+
+    // Skins: tap the 3D badge to cycle neon -> matrix -> light -> neon.
+    const THEMES = ['neon', 'matrix', 'light'];
+    const THEME_KEY = 'toshibaCrtTheme';
+    let themeIndex = 0;
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      const idx = THEMES.indexOf(saved);
+      if (idx !== -1) themeIndex = idx;
+    } catch {
+      /* storage unavailable */
+    }
+
+    function applyTheme() {
+      screenEl.dataset.theme = THEMES[themeIndex];
+      try {
+        localStorage.setItem(THEME_KEY, THEMES[themeIndex]);
+      } catch {
+        /* storage unavailable */
+      }
+    }
+
+    applyTheme();
+    document.getElementById('themeBadge').addEventListener('click', () => {
+      themeIndex = (themeIndex + 1) % THEMES.length;
+      applyTheme();
+    });
 
     // Ambient CRT motion: an occasional light-glare sweep and a shooting star.
     function scheduleRandom(fn, minMs, maxMs) {
@@ -876,6 +1024,62 @@
     tickClock();
     setInterval(tickClock, 1000);
 
+    // Random-burst rotor, ported from the original checklist's engine-rotor
+    // indicator: spins in irregular bursts (not a real analog second hand).
+    const rotorHand = document.getElementById('rotorHand');
+    let rotorAngle = 0;
+    let rotorAnimationFrame = null;
+    let rotorBurstStart = 0;
+    let rotorBurstDuration = 0;
+    let rotorStartAngle = 0;
+    let rotorTargetAngle = 0;
+
+    function randomBetween(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function easeOutQuint(progress) {
+      return 1 - Math.pow(1 - progress, 5);
+    }
+
+    function applyRotorAngle(angle) {
+      rotorHand.style.transform = `translate(-10%, -50%) rotate(${angle}deg)`;
+    }
+
+    function scheduleRotorBurst(now = window.performance.now()) {
+      rotorBurstStart = now;
+      rotorBurstDuration = randomBetween(1060, 5020);
+      rotorStartAngle = rotorAngle;
+      const reversalKick = Math.random() < 0.12 ? randomBetween(-40, -12) : 0;
+      const fullTurns = randomBetween(0.7, 1.35);
+      const overshoot = randomBetween(16, 58);
+      rotorTargetAngle = rotorStartAngle + fullTurns * 360 + overshoot + reversalKick;
+    }
+
+    function animateEngineRotor(now) {
+      const elapsed = now - rotorBurstStart;
+      const progress = Math.min(elapsed / rotorBurstDuration, 1);
+      const eased = easeOutQuint(progress);
+      const shimmer = Math.sin(now * 0.032) * 0.65 + Math.cos(now * 0.019) * 0.35;
+      rotorAngle = rotorStartAngle + (rotorTargetAngle - rotorStartAngle) * eased + shimmer;
+      applyRotorAngle(rotorAngle);
+
+      if (progress >= 1) {
+        rotorAngle = rotorTargetAngle;
+        applyRotorAngle(rotorAngle);
+        scheduleRotorBurst(now);
+      }
+
+      rotorAnimationFrame = window.requestAnimationFrame(animateEngineRotor);
+    }
+
+    function startEngineRotor() {
+      if (rotorAnimationFrame !== null) return;
+      scheduleRotorBurst();
+      rotorAnimationFrame = window.requestAnimationFrame(animateEngineRotor);
+    }
+
+    startEngineRotor();
     render();
     inputEl.focus();
   </script>
