@@ -6,9 +6,14 @@
   <title>Toshiba CRT Checklist</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Chakra+Petch:wght@600;700&family=Martian+Mono:wght@700;800&display=swap" rel="stylesheet" />
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
   <style>
+    @font-face {
+      font-family: "Alpenkreuzer";
+      src: url("./Fonts/Alpenkreuzer.ttf") format("truetype");
+    }
+
     :root {
       /* Calibrated against the physical Toshiba C-690B's visible screen area */
       --box-top: 40px;
@@ -208,7 +213,7 @@
 
     #title {
       position: relative;
-      font-family: "Orbitron", sans-serif;
+      font-family: "Alpenkreuzer", "Orbitron", sans-serif;
       font-weight: 900;
       font-size: 76px;
       letter-spacing: 10px;
@@ -279,10 +284,10 @@
 
     .status-badge {
       flex: 0 0 auto;
-      width: 108px;
+      width: 160px;
       height: 108px;
       border: 3px solid var(--cyan);
-      background: #000;
+      background: #ff0000;
       overflow: hidden;
       cursor: pointer;
       transition: transform 0.1s ease, box-shadow 0.2s ease;
@@ -331,9 +336,9 @@
       border: none;
       border-bottom: 3px solid var(--cyan);
       outline: none;
-      font-family: "Chakra Petch", sans-serif;
-      font-weight: 700;
-      font-size: 44px;
+      font-family: "Martian Mono", monospace;
+      font-weight: 800;
+      font-size: 52px;
       line-height: 1.15;
       letter-spacing: 1px;
       text-transform: uppercase;
@@ -429,9 +434,9 @@
 
     .text {
       flex: 1 1 auto;
-      font-family: "Chakra Petch", sans-serif;
-      font-weight: 700;
-      font-size: 38px;
+      font-family: "Martian Mono", monospace;
+      font-weight: 800;
+      font-size: 44px;
       line-height: 1.2;
       letter-spacing: 0.5px;
       text-transform: uppercase;
@@ -506,6 +511,12 @@
       z-index: 50;
     }
 
+    /* Wrapper is unclipped, so the popout heading (a sibling, not a child of
+       the angle-cut tab) is never chopped off by the tab's own clip-path. */
+    .note-tab-wrap {
+      position: relative;
+    }
+
     .note-tab {
       writing-mode: vertical-rl;
       text-orientation: mixed;
@@ -521,10 +532,9 @@
       cursor: pointer;
       clip-path: polygon(0 12px, 12px 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
       box-shadow: 0 0 0 rgba(0, 255, 242, 0);
-      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.1s ease;
+      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3);
     }
 
-    .note-tab:hover,
     .note-tab.active {
       color: #000;
       background: var(--pink);
@@ -532,8 +542,49 @@
       box-shadow: 0 0 14px var(--pink), 0 0 28px rgba(255, 43, 214, 0.6);
     }
 
+    /* Extrude — the tab shoots way out from the edge on hover. */
+    .note-tab-wrap:hover .note-tab {
+      color: #000;
+      background: var(--pink);
+      border-color: var(--pink);
+      box-shadow: 0 0 14px var(--pink), 0 0 28px rgba(255, 43, 214, 0.6);
+      transform: translateX(-64px);
+    }
+
     .note-tab:active {
       transform: scale(0.94);
+    }
+
+    /* Popout title card, revealed to the tab's left while extruded. */
+    .note-tab-heading {
+      position: absolute;
+      top: 50%;
+      right: calc(100% + 76px);
+      transform: translate(16px, -50%);
+      min-width: 220px;
+      max-width: 320px;
+      padding: 14px 20px;
+      background: #000;
+      border: 3px solid var(--pink);
+      color: var(--pink);
+      font-family: "Martian Mono", monospace;
+      font-weight: 700;
+      font-size: 20px;
+      line-height: 1.3;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      writing-mode: horizontal-tb;
+      white-space: normal;
+      opacity: 0;
+      pointer-events: none;
+      box-shadow: 0 0 16px rgba(255, 43, 214, 0.6);
+      z-index: 90;
+      transition: opacity 0.15s ease, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+    }
+
+    .note-tab-wrap:hover .note-tab-heading {
+      opacity: 1;
+      transform: translate(0, -50%);
     }
 
     /* The notes view itself now fills the whole second "page" of the
@@ -602,9 +653,9 @@
       flex: 1 1 auto;
       overflow-y: auto;
       color: var(--cyan);
-      font-family: "Chakra Petch", sans-serif;
-      font-weight: 600;
-      font-size: 30px;
+      font-family: "Martian Mono", monospace;
+      font-weight: 700;
+      font-size: 34px;
       line-height: 1.5;
       outline: none;
       caret-color: transparent;
@@ -622,11 +673,15 @@
     .note-card-body::-webkit-scrollbar-track { background: #000; }
     .note-card-body::-webkit-scrollbar-thumb { background: var(--cyan); border: 2px solid #000; }
 
-    /* Custom thick caret — the native hairline caret disappears on the blurry tube. */
+    /* Custom thick caret — the native hairline caret disappears on the blurry
+       tube. mix-blend-mode: difference against a white fill always renders
+       as the photographic negative of whatever is behind it, so it never
+       disappears against a matching background color again. */
     .fake-caret {
       position: fixed;
-      width: 6px;
-      background: var(--pink);
+      width: 8px;
+      background: #fff;
+      mix-blend-mode: difference;
       pointer-events: none;
       z-index: 9999;
       display: none;
@@ -651,10 +706,22 @@
     <div class="shooting-star" id="shootingStar"></div>
 
     <div class="notes-dock" id="notesDock">
-      <button class="note-tab" type="button" data-note="1">NOTE_01</button>
-      <button class="note-tab" type="button" data-note="2">NOTE_02</button>
-      <button class="note-tab" type="button" data-note="3">NOTE_03</button>
-      <button class="note-tab" type="button" data-note="4">NOTE_04</button>
+      <div class="note-tab-wrap">
+        <button class="note-tab" type="button" data-note="1">NOTE_01</button>
+        <span class="note-tab-heading" data-heading="1"></span>
+      </div>
+      <div class="note-tab-wrap">
+        <button class="note-tab" type="button" data-note="2">NOTE_02</button>
+        <span class="note-tab-heading" data-heading="2"></span>
+      </div>
+      <div class="note-tab-wrap">
+        <button class="note-tab" type="button" data-note="3">NOTE_03</button>
+        <span class="note-tab-heading" data-heading="3"></span>
+      </div>
+      <div class="note-tab-wrap">
+        <button class="note-tab" type="button" data-note="4">NOTE_04</button>
+        <span class="note-tab-heading" data-heading="4"></span>
+      </div>
     </div>
 
     <div class="views-viewport">
@@ -913,6 +980,24 @@
       }
     }
 
+    // The popout tooltip shown when a tab extrudes on hover — a preview of
+    // that note's own content, since notes don't have a separate title field.
+    function notePreview(id) {
+      const text = (notes[id] || '').trim();
+      if (!text) return '(EMPTY)';
+      const firstLine = text.split('\n')[0];
+      return firstLine.length > 60 ? firstLine.slice(0, 60) + '…' : firstLine;
+    }
+
+    function refreshTabHeading(id) {
+      const heading = notesDock.querySelector('.note-tab-heading[data-heading="' + id + '"]');
+      if (heading) heading.textContent = notePreview(id);
+    }
+
+    notesDock.querySelectorAll('.note-tab-heading').forEach((heading) => {
+      refreshTabHeading(heading.dataset.heading);
+    });
+
     function showNotes(id) {
       activeNoteId = id;
       noteCardTitle.textContent = 'NOTE_0' + id;
@@ -946,6 +1031,7 @@
       if (activeNoteId == null) return;
       notes[activeNoteId] = noteCardBody.textContent;
       saveNotes();
+      refreshTabHeading(activeNoteId);
     });
     noteCardBody.addEventListener('input', updateFakeCaret);
     noteCardBody.addEventListener('focus', refreshCaretSoon);
