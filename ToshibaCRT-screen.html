@@ -15,7 +15,7 @@
       --box-left: 50px;
       --box-width: 1300px;
       --box-height: 980px;
-      --pad: 56px;
+      --pad: 36px 26px 36px 76px;
 
       --bg: #030006;
       --cyan: #00fff2;
@@ -54,20 +54,45 @@
       overflow: hidden;
     }
 
-    /* Faint fixed scanlines — kept thin/low-opacity so they read as texture, not blur. */
-    #screen::after {
-      content: "";
+    /* Ambient screen glare — a quick light sweep, not a permanent effect. */
+    .glare {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      background-image: repeating-linear-gradient(
-        to bottom,
-        rgba(0, 255, 242, 0.05) 0px,
-        rgba(0, 255, 242, 0.05) 1px,
-        transparent 1px,
-        transparent 4px
-      );
-      mix-blend-mode: screen;
+      background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.22) 50%, transparent 58%);
+      opacity: 0;
+      transform: translateX(-120%);
+    }
+    .glare.flash {
+      animation: glareSweep 550ms ease-out;
+    }
+    @keyframes glareSweep {
+      0% { opacity: 0; transform: translateX(-120%); }
+      12% { opacity: 1; }
+      55% { opacity: 0.5; }
+      100% { opacity: 0; transform: translateX(120%); }
+    }
+
+    /* Occasional shooting star streaking across the tube. */
+    .shooting-star {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 150px;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--cyan) 55%, #fff);
+      opacity: 0;
+      pointer-events: none;
+      transform: rotate(-20deg);
+    }
+    .shooting-star.active {
+      animation: shoot 900ms ease-out;
+    }
+    @keyframes shoot {
+      0% { opacity: 0; transform: translate(0, 0) rotate(-20deg); }
+      12% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { opacity: 0; transform: translate(var(--dx, 400px), var(--dy, 180px)) rotate(-20deg); }
     }
 
     /* HUD corner brackets, sitting just inside the outer frame. */
@@ -99,6 +124,7 @@
     }
 
     #title {
+      position: relative;
       font-family: "Orbitron", sans-serif;
       font-weight: 900;
       font-size: 76px;
@@ -106,6 +132,48 @@
       color: var(--cyan);
       text-shadow: 0 0 2px var(--cyan);
       margin: 0;
+    }
+
+    #title::before,
+    #title::after {
+      content: attr(data-text);
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+    }
+
+    #title.glitch {
+      animation: titleJitter 260ms steps(2, end);
+    }
+    #title.glitch::before {
+      opacity: 0.85;
+      color: var(--red);
+      clip-path: inset(0 0 55% 0);
+      animation: glitchShiftA 260ms steps(2, end);
+    }
+    #title.glitch::after {
+      opacity: 0.85;
+      color: var(--pink);
+      clip-path: inset(50% 0 0 0);
+      animation: glitchShiftB 260ms steps(2, end);
+    }
+
+    @keyframes titleJitter {
+      0% { transform: translate(0, 0) skewX(0deg); }
+      25% { transform: translate(-3px, 1px) skewX(2deg); }
+      50% { transform: translate(3px, -1px) skewX(-2deg); }
+      75% { transform: translate(-2px, 0) skewX(1deg); }
+      100% { transform: translate(0, 0) skewX(0deg); }
+    }
+    @keyframes glitchShiftA {
+      0% { transform: translate(-6px, -2px); }
+      50% { transform: translate(4px, 1px); }
+      100% { transform: translate(-3px, -1px); }
+    }
+    @keyframes glitchShiftB {
+      0% { transform: translate(6px, 2px); }
+      50% { transform: translate(-4px, -1px); }
+      100% { transform: translate(3px, 1px); }
     }
 
     .header-right {
@@ -140,7 +208,7 @@
 
     #inputRow {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 22px;
       padding: 26px 0;
       border-bottom: 2px solid var(--cyan-dim);
@@ -152,11 +220,12 @@
       font-weight: 900;
       font-size: 48px;
       color: var(--red);
-      line-height: 1;
+      line-height: 1.15;
     }
 
     #taskInput {
       flex: 1;
+      min-height: 1.2em;
       background: transparent;
       border: none;
       border-bottom: 3px solid var(--cyan);
@@ -164,16 +233,20 @@
       font-family: "Chakra Petch", sans-serif;
       font-weight: 700;
       font-size: 44px;
+      line-height: 1.15;
       letter-spacing: 1px;
       text-transform: uppercase;
       color: var(--cyan);
-      caret-color: var(--pink);
+      caret-color: transparent;
       padding: 8px 4px;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
     }
 
-    #taskInput::placeholder {
+    #taskInput:empty::before {
+      content: attr(data-placeholder);
       color: var(--text-dim);
-      opacity: 1;
     }
 
     #list {
@@ -188,7 +261,7 @@
 
     .item {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 26px;
       padding: 22px 14px;
       border-bottom: 1px solid rgba(0, 255, 242, 0.18);
@@ -205,6 +278,7 @@
       flex: 0 0 auto;
       width: 44px;
       height: 44px;
+      margin-top: 4px;
       border: 4px solid var(--pink);
       cursor: pointer;
       display: flex;
@@ -232,12 +306,21 @@
       font-family: "Chakra Petch", sans-serif;
       font-weight: 700;
       font-size: 38px;
+      line-height: 1.2;
       letter-spacing: 0.5px;
       text-transform: uppercase;
       color: var(--cyan);
       cursor: text;
       user-select: text;
+      white-space: normal;
       word-break: break-word;
+      overflow-wrap: anywhere;
+      outline: none;
+      caret-color: transparent;
+    }
+
+    .text:focus {
+      background: rgba(0, 255, 242, 0.06);
     }
 
     .item.done .text {
@@ -270,41 +353,22 @@
       padding: 40px 4px;
     }
 
-    footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 20px;
-      border-top: 2px solid var(--cyan-dim);
-      flex: 0 0 auto;
-      font-family: "Orbitron", sans-serif;
-      font-weight: 700;
-      font-size: 22px;
-      letter-spacing: 3px;
-      color: var(--cyan-dim);
-    }
-
-    .status-line {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      color: var(--cyan);
-    }
-
-    .status-dot {
-      width: 14px;
-      height: 14px;
+    /* Custom thick caret — the native hairline caret disappears on the blurry tube. */
+    .fake-caret {
+      position: fixed;
+      width: 6px;
       background: var(--pink);
-      animation: dotBlink 1.6s steps(1, end) infinite;
+      pointer-events: none;
+      z-index: 9999;
+      display: none;
     }
-
-    @keyframes dotBlink {
+    .fake-caret.visible {
+      display: block;
+      animation: caretBlink 1s steps(1, end) infinite;
+    }
+    @keyframes caretBlink {
       0%, 49% { opacity: 1; }
-      50%, 100% { opacity: 0.15; }
-    }
-
-    #clock {
-      color: var(--pink);
+      50%, 100% { opacity: 0; }
     }
   </style>
 </head>
@@ -314,9 +378,11 @@
     <span class="corner corner-tr"></span>
     <span class="corner corner-bl"></span>
     <span class="corner corner-br"></span>
+    <div class="glare" id="glare"></div>
+    <div class="shooting-star" id="shootingStar"></div>
 
     <header>
-      <h1 id="title">CHECKLIST</h1>
+      <h1 id="title" data-text="CHECKLIST">CHECKLIST</h1>
       <div class="header-right">
         <span id="count">TASKS: 0</span>
         <div class="status-badge">
@@ -343,23 +409,24 @@
 
     <div id="inputRow">
       <span id="prompt">&gt;</span>
-      <input id="taskInput" type="text" placeholder="ADD TASK..." autofocus />
+      <div id="taskInput" contenteditable="true" spellcheck="false" data-placeholder="ADD TASK..." role="textbox" aria-label="Add task"></div>
     </div>
 
     <div id="list"></div>
-
-    <footer>
-      <span class="status-line"><span class="status-dot"></span>SYSTEM NOMINAL</span>
-      <span id="clock">00:00:00</span>
-    </footer>
   </div>
+
+  <div class="fake-caret" id="fakeCaret"></div>
 
   <script>
     const STORAGE_KEY = 'toshibaCrtChecklist';
+    const screenEl = document.getElementById('screen');
     const listEl = document.getElementById('list');
     const countEl = document.getElementById('count');
     const inputEl = document.getElementById('taskInput');
-    const clockEl = document.getElementById('clock');
+    const titleEl = document.getElementById('title');
+    const glareEl = document.getElementById('glare');
+    const starEl = document.getElementById('shootingStar');
+    const fakeCaret = document.getElementById('fakeCaret');
 
     function load() {
       try {
@@ -400,6 +467,8 @@
 
         const text = document.createElement('div');
         text.className = 'text';
+        text.contentEditable = 'true';
+        text.spellcheck = false;
         text.textContent = item.text;
 
         const del = document.createElement('button');
@@ -408,9 +477,31 @@
         del.textContent = 'X';
         del.setAttribute('aria-label', 'Delete task');
 
-        // Only the checkbox toggles done — the text stays plain, selectable text.
+        // Only the checkbox toggles done — editing the text never checks it.
         box.addEventListener('click', () => toggle(item.id));
         del.addEventListener('click', () => remove(item.id));
+
+        // Live-edit: update the model in place, never re-render mid-edit
+        // (a full render() would tear down the node and drop the cursor).
+        text.addEventListener('input', () => {
+          item.text = text.textContent;
+          save();
+        });
+        text.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            text.blur();
+          }
+        });
+        text.addEventListener('blur', () => {
+          const trimmed = text.textContent.trim();
+          if (!trimmed) {
+            remove(item.id);
+            return;
+          }
+          item.text = trimmed;
+          save();
+        });
 
         row.appendChild(box);
         row.appendChild(text);
@@ -445,31 +536,105 @@
 
     inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        addItem(inputEl.value);
-        inputEl.value = '';
+        e.preventDefault();
+        addItem(inputEl.textContent);
+        inputEl.textContent = '';
+        refreshCaretSoon();
       }
     });
 
-    // Keep the input focused for fast typing, but never steal focus while the
-    // user is selecting task text (that would collapse the selection).
+    // Keep the add-task field focused for fast typing, but never steal focus
+    // away from a task that's actively being edited or selected.
     document.body.addEventListener('click', (e) => {
       if (e.target === inputEl) return;
       if (e.target.closest('.text')) return;
       inputEl.focus();
     });
 
-    function tickClock() {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      const ss = String(now.getSeconds()).padStart(2, '0');
-      clockEl.textContent = `${hh}:${mm}:${ss}`;
+    // Custom thick caret, since the native hairline caret is invisible on
+    // the blurry tube. Tracks whichever contenteditable field has focus.
+    function updateFakeCaret() {
+      const active = document.activeElement;
+      if (!active || !active.isContentEditable) {
+        fakeCaret.classList.remove('visible');
+        return;
+      }
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) {
+        fakeCaret.classList.remove('visible');
+        return;
+      }
+      const range = sel.getRangeAt(0).cloneRange();
+      range.collapse(true);
+      let rect = range.getClientRects()[0];
+      if (!rect || (rect.width === 0 && rect.height === 0 && rect.top === 0)) {
+        rect = active.getBoundingClientRect();
+      }
+      fakeCaret.style.left = Math.round(rect.left) + 'px';
+      fakeCaret.style.top = Math.round(rect.top) + 'px';
+      fakeCaret.style.height = Math.round(rect.height || 44) + 'px';
+      fakeCaret.classList.remove('visible');
+      void fakeCaret.offsetWidth;
+      fakeCaret.classList.add('visible');
     }
 
-    tickClock();
-    setInterval(tickClock, 1000);
+    function refreshCaretSoon() {
+      requestAnimationFrame(updateFakeCaret);
+    }
+
+    document.addEventListener('selectionchange', updateFakeCaret);
+    inputEl.addEventListener('input', updateFakeCaret);
+    inputEl.addEventListener('focus', refreshCaretSoon);
+    inputEl.addEventListener('blur', refreshCaretSoon);
+    listEl.addEventListener('scroll', updateFakeCaret);
+    listEl.addEventListener('input', updateFakeCaret, true);
+    listEl.addEventListener('focus', refreshCaretSoon, true);
+    listEl.addEventListener('blur', refreshCaretSoon, true);
+
+    // Ambient CRT motion: an occasional light-glare sweep and a shooting star.
+    function scheduleRandom(fn, minMs, maxMs) {
+      const delay = minMs + Math.random() * (maxMs - minMs);
+      setTimeout(() => {
+        fn();
+        scheduleRandom(fn, minMs, maxMs);
+      }, delay);
+    }
+
+    glareEl.addEventListener('animationend', () => glareEl.classList.remove('flash'));
+    function triggerGlare() {
+      glareEl.classList.remove('flash');
+      void glareEl.offsetWidth;
+      glareEl.classList.add('flash');
+    }
+    scheduleRandom(triggerGlare, 10000, 22000);
+
+    starEl.addEventListener('animationend', () => starEl.classList.remove('active'));
+    function triggerShootingStar() {
+      const rect = screenEl.getBoundingClientRect();
+      const startX = Math.random() * rect.width * 0.5;
+      const startY = Math.random() * rect.height * 0.5;
+      const dx = 320 + Math.random() * 260;
+      const dy = 130 + Math.random() * 160;
+      starEl.style.left = startX + 'px';
+      starEl.style.top = startY + 'px';
+      starEl.style.setProperty('--dx', dx + 'px');
+      starEl.style.setProperty('--dy', dy + 'px');
+      starEl.classList.remove('active');
+      void starEl.offsetWidth;
+      starEl.classList.add('active');
+    }
+    scheduleRandom(triggerShootingStar, 12000, 26000);
+
+    function triggerGlitch() {
+      titleEl.classList.remove('glitch');
+      void titleEl.offsetWidth;
+      titleEl.classList.add('glitch');
+      setTimeout(() => titleEl.classList.remove('glitch'), 280);
+    }
+    scheduleRandom(triggerGlitch, 4000, 9000);
 
     render();
+    inputEl.focus();
   </script>
 </body>
 </html>
