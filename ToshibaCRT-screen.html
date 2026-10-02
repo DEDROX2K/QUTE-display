@@ -400,7 +400,7 @@
       /* border-bottom: 2px dashed #f90000;
       border-top: 2px dashed #f90000; */
       border-left:8px solid #37ff00;
-      transition: border-color 0.55s ease, background 0.95s ease, filter 0.2s ease;
+      transition: border-color 0.55s ease, background 0.2s ease, filter 0.2s ease;
       border-radius: 30px;
     }
 
@@ -409,6 +409,7 @@
     .item:hover {
       border-left:30px solid rgb(255, 0, 0);
       background: rgb(127, 255, 127);
+      color: #ffffff;
       /* border-bottom: 0px dashed #000000;
       border-top: 0px dashed #f90000; */
 
@@ -526,12 +527,12 @@
     /* Notebook dock — always-visible neon tabs on the right edge. Clicking
        one pages the whole screen over to a full notes view (retro-menu
        style), rather than dropping an overlay on top of the checklist. */
-    /* The dock's own padding is the hitbox fix: it's real interactive box
-       (not just decoration), so mousemove is tracked well past the right
-       edge of the visible tabs — all the way past the screen's padding
-       gutter — instead of requiring the cursor land exactly on a narrow
-       tab. Tabs sit flush against the padding's inner edge (align-items:
-       flex-end), so this doesn't change where they visually render. */
+    /* Reach the dock vertically a bit past the first/last tab too, so the
+       cursor doesn't have to land in the exact vertical band of a card to
+       start magnifying it. The RIGHT-side reach (the actual hitbox fix) is
+       on each .note-tab-wrap below, not here — padding on this shared
+       flex container would only extend the container's own hit area, not
+       any individual card's, so clicks there would hit nothing. */
     .notes-dock {
       position: absolute;
       top: 50%;
@@ -539,16 +540,26 @@
       transform: translateY(-50%);
       display: flex;
       flex-direction: column;
-      align-items: flex-end;
       gap: 8px;
-      padding: 50px 40px 50px 10px;
+      padding: 50px 0 50px 10px;
       z-index: 50;
     }
 
-    /* Wrapper is unclipped, so the popout heading (a sibling, not a child of
-       the angle-cut tab) is never chopped off by the tab's own clip-path. */
+    /* Each wrap extends its own hitbox to the screen's right edge (padding-
+       right), with the visible tab kept right-aligned inside that padding
+       (justify-content) so it still renders in the same place — the extra
+       space is real, clickable box belonging to THIS card, not shared
+       container decoration, so hover, magnify, and click all agree on
+       the same (generous) target. Unclipped, so the popout heading (a
+       sibling, not a child, of the angle-cut tab) is never chopped off by
+       the tab's own clip-path. */
     .note-tab-wrap {
       position: relative;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      padding-right: 60px;
+      cursor: var(--square-cursor);
     }
 
 .note-tab {
@@ -665,44 +676,6 @@
     @keyframes cardBorderGlow {
       0%, 100% { box-shadow: 0 0 50px rgba(255, 43, 214, 0.35), inset 0 0 80px rgba(0, 255, 242, 0.06); }
       50% { box-shadow: 0 0 70px rgba(0, 255, 242, 0.4), inset 0 0 90px rgba(255, 43, 214, 0.1); }
-    }
-
-    .note-card-head {
-      display: flex;
-      align-items: center;
-      gap: 22px;
-      border-bottom: 2px solid var(--cyan);
-      padding-bottom: 16px;
-      margin-bottom: 22px;
-      flex: 0 0 auto;
-    }
-
-    .note-card-back {
-      flex: 0 0 auto;
-      background: none;
-      border: 2px solid var(--cyan);
-      color: var(--cyan);
-      font-family: "Orbitron", sans-serif;
-      font-weight: 900;
-      font-size: 18px;
-      letter-spacing: 2px;
-      padding: 10px 16px;
-      cursor: var(--square-cursor);
-      transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .note-card-back:hover {
-      color: #000;
-      background: var(--cyan);
-      box-shadow: 0 0 12px var(--cyan);
-    }
-
-    .note-card-slot {
-      font-family: "Orbitron", sans-serif;
-      font-weight: 900;
-      font-size: 18px;
-      letter-spacing: 4px;
-      color: var(--text-dim);
     }
 
     /* The page: title + body, in the same Alpenkreuzer title font as the
@@ -953,10 +926,6 @@
 
         <section class="view notes-view" aria-label="Notes">
           <div class="note-card" id="noteCard">
-            <div class="note-card-head">
-              <button class="note-card-back" id="notesReturn" type="button">&lsaquo; CHECKLIST</button>
-              <span class="note-card-slot" id="noteCardSlot">NOTE_01</span>
-            </div>
             <div class="note-page">
               <h2 class="note-title" id="noteTitleField" contenteditable="true" spellcheck="false" data-placeholder="TITLE" role="textbox" aria-label="Note title"></h2>
               <div class="note-body" id="noteBodyField" contenteditable="true" spellcheck="false" data-placeholder="Start writing... (markdown supported)" role="textbox" aria-label="Note body"></div>
@@ -1064,6 +1033,7 @@
           item.text = trimmed;
           save();
         });
+        text.addEventListener('paste', pasteSingleLinePlainText);
 
         row.appendChild(box);
         row.appendChild(text);
@@ -1102,6 +1072,7 @@
         refreshCaretSoon();
       }
     });
+    inputEl.addEventListener('paste', pasteSingleLinePlainText);
 
     // Keep the add-task field focused for fast typing, but never steal focus
     // away from a task that's actively being edited or selected, or from
@@ -1174,6 +1145,36 @@
       requestAnimationFrame(updateFakeCaret);
     }
 
+    // Pasting into a contenteditable normally keeps the source's own HTML
+    // (fonts, colors, backgrounds — e.g. a code snippet copied from an IDE
+    // arriving with its editor theme's black background and text color).
+    // Every editable field here should only ever take plain text.
+    function getPastedText(e) {
+      return (e.clipboardData || window.clipboardData).getData('text/plain');
+    }
+
+    function insertPlainTextAtCaret(text) {
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const node = document.createTextNode(text);
+      range.insertNode(node);
+      range.setStartAfter(node);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
+    // For fields that hold one logical line (add-task, a checklist item,
+    // the note title): flatten any newlines from the pasted text to spaces.
+    function pasteSingleLinePlainText(e) {
+      e.preventDefault();
+      const text = getPastedText(e).replace(/\s+/g, ' ').trim();
+      insertPlainTextAtCaret(text);
+      e.currentTarget.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     document.addEventListener('selectionchange', updateFakeCaret);
     inputEl.addEventListener('input', updateFakeCaret);
     inputEl.addEventListener('focus', refreshCaretSoon);
@@ -1190,10 +1191,8 @@
     const NOTES_KEY = 'toshibaCrtNotes';
     const notesDock = document.getElementById('notesDock');
     const viewsTrack = document.getElementById('viewsTrack');
-    const noteCardSlot = document.getElementById('noteCardSlot');
     const noteTitleField = document.getElementById('noteTitleField');
     const noteBodyField = document.getElementById('noteBodyField');
-    const notesReturn = document.getElementById('notesReturn');
     const markdownParser = window.marked && window.marked.parse ? window.marked : null;
 
     function blankNote() {
@@ -1289,6 +1288,21 @@
       el.innerHTML = lineHtml(el.dataset.raw ?? '');
     }
 
+    // Same end state as setLineRendered, but takes the raw markdown
+    // explicitly instead of capturing it from the live DOM text — for
+    // callers (Enter-split, paste-split) that have already computed the
+    // correct value themselves. Calling setLineRendered there instead would
+    // silently clobber it back to the (stale) full textContent, since the
+    // line still carries the .md-line-raw class at that point.
+    function renderLineWithRaw(index, raw) {
+      const el = getLineDivs()[index];
+      if (!el) return;
+      el.dataset.raw = raw;
+      el.classList.remove('md-line-raw');
+      el.classList.add('md-line-rendered');
+      el.innerHTML = lineHtml(raw);
+    }
+
     function setLineRaw(index) {
       const el = getLineDivs()[index];
       if (!el) return;
@@ -1373,8 +1387,7 @@
         const left = raw.slice(0, offset);
         const right = raw.slice(offset);
         const currentIndex = bodyActiveLine;
-        el.dataset.raw = left;
-        setLineRendered(currentIndex);
+        renderLineWithRaw(currentIndex, left);
         const newDiv = document.createElement('div');
         newDiv.className = 'md-line md-line-rendered';
         newDiv.dataset.raw = right;
@@ -1436,6 +1449,53 @@
 
     noteBodyField.addEventListener('blur', () => {
       finalizeBodyEditing();
+      syncBodySourceAndSave();
+    });
+
+    // Paste is plain-text only (see pasteSingleLinePlainText above), and
+    // multi-line pastes (e.g. a copied code snippet) split across however
+    // many .md-line rows they need, same as if each line had been typed
+    // and Enter pressed between them.
+    noteBodyField.addEventListener('paste', (e) => {
+      e.preventDefault();
+      if (bodyActiveLine === -1) return;
+      const lines = getLineDivs();
+      const el = lines[bodyActiveLine];
+      const sel = window.getSelection();
+      const offset = sel.rangeCount ? sel.getRangeAt(0).startOffset : el.textContent.length;
+      const raw = el.textContent;
+      const left = raw.slice(0, offset);
+      const right = raw.slice(offset);
+      const pasteLines = getPastedText(e).split('\n');
+
+      if (pasteLines.length === 1) {
+        const newText = left + pasteLines[0] + right;
+        el.textContent = newText;
+        el.dataset.raw = newText;
+        placeCaretInLine(bodyActiveLine, left.length + pasteLines[0].length);
+        syncBodySourceAndSave();
+        return;
+      }
+
+      const currentIndex = bodyActiveLine;
+      renderLineWithRaw(currentIndex, left + pasteLines[0]);
+      let insertAfter = el;
+      for (let i = 1; i < pasteLines.length - 1; i++) {
+        const div = document.createElement('div');
+        div.className = 'md-line md-line-rendered';
+        div.dataset.raw = pasteLines[i];
+        div.innerHTML = lineHtml(pasteLines[i]);
+        insertAfter.after(div);
+        insertAfter = div;
+      }
+      const lastDiv = document.createElement('div');
+      lastDiv.className = 'md-line md-line-rendered';
+      const lastRaw = pasteLines[pasteLines.length - 1] + right;
+      lastDiv.dataset.raw = lastRaw;
+      lastDiv.innerHTML = lineHtml(lastRaw);
+      insertAfter.after(lastDiv);
+      bodyActiveLine = -1;
+      activateLine(getLineDivs().indexOf(lastDiv), pasteLines[pasteLines.length - 1].length);
       syncBodySourceAndSave();
     });
 
@@ -1513,7 +1573,6 @@
     function showNotes(id) {
       activeNoteId = id;
       const note = getNote(id);
-      noteCardSlot.textContent = 'NOTE_0' + id;
       noteTitleField.textContent = note.title;
       buildBodyLines(note.body);
       notesDock.querySelectorAll('.note-tab').forEach((tab) => {
@@ -1529,9 +1588,12 @@
       activeNoteId = null;
     }
 
-    notesDock.querySelectorAll('.note-tab').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const id = tab.dataset.note;
+    // Click is bound to the whole padded wrap, not just the slim visible
+    // tab button — the wrap is the real hit target (see .notes-dock's
+    // padding), so the click area always matches the hover/magnify area.
+    dockWraps.forEach((wrap) => {
+      wrap.addEventListener('click', () => {
+        const id = wrap.dataset.note;
         if (activeNoteId === id) {
           showChecklist();
         } else {
@@ -1540,8 +1602,6 @@
         }
       });
     });
-
-    notesReturn.addEventListener('click', showChecklist);
 
     // Title is a single-line field: Enter advances straight into the body
     // instead of inserting a line break, mirroring the original CRT app.
@@ -1558,6 +1618,7 @@
       saveNotes();
       refreshTabHeading(activeNoteId);
     });
+    noteTitleField.addEventListener('paste', pasteSingleLinePlainText);
 
     [noteTitleField, noteBodyField].forEach((field) => {
       field.addEventListener('input', updateFakeCaret);
