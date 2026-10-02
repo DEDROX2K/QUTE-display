@@ -119,8 +119,10 @@
       100% { opacity: 0; transform: translateX(120%); }
     }
 
-    /* Occasional shooting star streaking across the tube — travels along its
-       own rotated axis, so the trail direction always matches the motion. */
+    /* Shooting stars streaking across the tube — each one travels along its
+       own rotated axis, so the trail direction always matches the motion.
+       Several can be in flight at once, spawned at random points anywhere
+       on screen (see spawnShootingStar in the script). */
     .shooting-star {
       position: absolute;
       top: 0;
@@ -133,8 +135,6 @@
       transform-origin: left center;
       transform: rotate(var(--angle, -20deg)) translateX(0);
       z-index: 80;
-    }
-    .shooting-star.active {
       animation: shoot 900ms ease-out;
     }
     @keyframes shoot {
@@ -163,27 +163,42 @@
       50% { opacity: 1; }
     }
 
-    /* Glitch — runs forever as an idle loop with brief pulses, not a one-shot.
-       Shared by the title and every task line (paused while a line is being
-       edited, and staggered per-row so they don't all glitch in unison). */
+    /* Glitch — runs forever as an idle loop, wilder and more frequent than a
+       subtle flicker. Shared by the title and every task line (paused while
+       a line is being edited, and staggered per-row so they don't all
+       glitch in unison). */
     @keyframes glitchJitter {
-      0%, 91%, 100% { transform: translate(0, 0) skewX(0deg); }
-      92% { transform: translate(-3px, 1px) skewX(2deg); }
-      93% { transform: translate(3px, -1px) skewX(-2deg); }
-      94% { transform: translate(-2px, 0) skewX(1deg); }
-      95%, 100% { transform: translate(0, 0) skewX(0deg); }
+      0%, 100% { transform: translate(0, 0) skewX(0deg); }
+      2% { transform: translate(-10px, 4px) skewX(8deg); }
+      4% { transform: translate(8px, -6px) skewX(-7deg); }
+      6% { transform: translate(-6px, 3px) skewX(5deg); }
+      8%, 44% { transform: translate(0, 0) skewX(0deg); }
+      46% { transform: translate(12px, -4px) skewX(-9deg); }
+      48% { transform: translate(-9px, 5px) skewX(7deg); }
+      50%, 73% { transform: translate(0, 0) skewX(0deg); }
+      75% { transform: translate(-7px, -3px) skewX(6deg); }
+      77% { transform: translate(9px, 4px) skewX(-5deg); }
+      79% { transform: translate(0, 0) skewX(0deg); }
     }
     @keyframes glitchShiftA {
-      0%, 91%, 97%, 100% { opacity: 0; transform: translate(0, 0); }
-      92% { opacity: 0.85; transform: translate(-6px, -2px); }
-      93% { opacity: 0.85; transform: translate(4px, 1px); }
-      94% { opacity: 0.85; transform: translate(-3px, -1px); }
+      0%, 100% { opacity: 0; transform: translate(0, 0); }
+      2% { opacity: 0.9; transform: translate(-14px, -5px); }
+      4% { opacity: 0.9; transform: translate(9px, 3px); }
+      6%, 44% { opacity: 0; transform: translate(0, 0); }
+      46% { opacity: 0.9; transform: translate(13px, -4px); }
+      49%, 73% { opacity: 0; transform: translate(0, 0); }
+      75% { opacity: 0.9; transform: translate(-10px, 4px); }
+      78%, 100% { opacity: 0; transform: translate(0, 0); }
     }
     @keyframes glitchShiftB {
-      0%, 90%, 96%, 100% { opacity: 0; transform: translate(0, 0); }
-      91% { opacity: 0.85; transform: translate(6px, 2px); }
-      92.5% { opacity: 0.85; transform: translate(-4px, -1px); }
-      94% { opacity: 0.85; transform: translate(3px, 1px); }
+      0%, 100% { opacity: 0; transform: translate(0, 0); }
+      3% { opacity: 0.9; transform: translate(12px, 5px); }
+      5% { opacity: 0.9; transform: translate(-8px, -3px); }
+      7%, 45% { opacity: 0; transform: translate(0, 0); }
+      47% { opacity: 0.9; transform: translate(-11px, 4px); }
+      50%, 74% { opacity: 0; transform: translate(0, 0); }
+      76% { opacity: 0.9; transform: translate(10px, -5px); }
+      79%, 100% { opacity: 0; transform: translate(0, 0); }
     }
 
     .views-viewport {
@@ -231,7 +246,7 @@
       color: var(--cyan);
       text-shadow: 0 0 2px var(--cyan);
       margin: 0;
-      animation: glitchJitter 4s infinite;
+      animation: glitchJitter 2.1s infinite;
     }
 
     #title::before,
@@ -244,12 +259,12 @@
     #title::before {
       color: var(--red);
       clip-path: inset(0 0 55% 0);
-      animation: glitchShiftA 4s infinite;
+      animation: glitchShiftA 2.1s infinite;
     }
     #title::after {
       color: var(--pink);
       clip-path: inset(50% 0 0 0);
-      animation: glitchShiftB 4.6s infinite;
+      animation: glitchShiftB 2.4s infinite;
     }
 
     .header-right {
@@ -382,16 +397,22 @@
       align-items: flex-start;
       gap: 26px;
       padding: 22px 14px;
-      border-bottom: 1px solid rgba(0, 255, 242, 0.18);
-      border-left: 6px solid transparent;
-      transition: border-color 0.15s ease, background 0.15s ease, filter 0.2s ease;
+      /* border-bottom: 2px dashed #f90000;
+      border-top: 2px dashed #f90000; */
+      border-left:8px solid #37ff00;
+      transition: border-color 0.55s ease, background 0.95s ease, filter 0.2s ease;
+      border-radius: 30px;
     }
 
     /* Spotlight: the hovered row goes solid neon pink with black text/icons,
        everything else on screen softens out of focus around it. */
     .item:hover {
-      border-left-color: white;
-      background: green;
+      border-left:30px solid rgb(255, 0, 0);
+      background: rgb(127, 255, 127);
+      /* border-bottom: 0px dashed #000000;
+      border-top: 0px dashed #f90000; */
+
+
     }
     .item:hover .text,
     .item:hover .del {
@@ -460,13 +481,13 @@
       overflow-wrap: anywhere;
       outline: none;
       caret-color: transparent;
-      animation: glitchJitter 4s infinite;
+      animation: glitchJitter 2.1s infinite;
     }
 
     .item:nth-child(4n+1) .text { animation-delay: 0s; }
-    .item:nth-child(4n+2) .text { animation-delay: -1s; }
-    .item:nth-child(4n+3) .text { animation-delay: -2s; }
-    .item:nth-child(4n+4) .text { animation-delay: -3s; }
+    .item:nth-child(4n+2) .text { animation-delay: -0.5s; }
+    .item:nth-child(4n+3) .text { animation-delay: -1s; }
+    .item:nth-child(4n+4) .text { animation-delay: -1.5s; }
 
     .text:focus {
       background: rgba(0, 255, 242, 0.06);
@@ -519,7 +540,7 @@
       transform: translateY(-50%);
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 8px;
       z-index: 50;
     }
 
@@ -534,13 +555,13 @@
     text-orientation: mixed;
     font-family: "Orbitron", sans-serif;
     font-weight: 900;
-    font-size: 20px;
-    letter-spacing: 4px;
-    color: var(--cyan);
-    background: #ff9700;
+    font-size: 13px;
+    letter-spacing: 2px;
+    /* color: var(--cyan); */
+    background: #e1ff00;
     /* border: 3px solid var(--cyan); */
     border-right: none;
-    padding: 16px 10px;
+    padding: 10px 8px;
     cursor: var(--square-cursor);
     clip-path: polygon(0 12px, 12px 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
     box-shadow: 0 0 0 rgba(0, 255, 242, 0);
@@ -549,17 +570,17 @@
 
     .note-tab.active {
       color: #000;
-      background: var(--pink);
-      border-color: var(--pink);
-      box-shadow: 0 0 14px var(--pink), 0 0 28px rgba(255, 43, 214, 0.6);
+      background: var(--tab-color, var(--pink));
+      border-color: var(--tab-color, var(--pink));
+      box-shadow: 0 0 14px var(--tab-color, var(--pink)), 0 0 28px var(--tab-color, var(--pink));
     }
 
     /* Extrude — the tab shoots way out from the edge on hover. */
     .note-tab-wrap:hover .note-tab {
       color: #000;
-      background: var(--pink);
-      border-color: var(--pink);
-      box-shadow: 0 0 14px var(--pink), 0 0 28px rgba(255, 43, 214, 0.6);
+      background: var(--tab-color, var(--pink));
+      border-color: var(--tab-color, var(--pink));
+      box-shadow: 0 0 14px var(--tab-color, var(--pink)), 0 0 28px var(--tab-color, var(--pink));
       transform: translateX(-64px);
       width: 128px;
       left: -64px;
@@ -569,36 +590,47 @@
       transform: scale(0.94);
     }
 
-    /* Popout title card, revealed to the tab's left while extruded. */
+    /* Giant centered title card, revealed full-screen on hover — the
+       backdrop blurs out so this is the only thing in focus. */
     .note-tab-heading {
-      position: absolute;
+      position: fixed;
       top: 50%;
-      right: calc(100% + 76px);
-      transform: translate(16px, -50%);
-      min-width: 220px;
-      max-width: 320px;
-      padding: 14px 20px;
-      background: #000;
-      border: 3px solid var(--pink);
-      color: var(--pink);
-      font-family: "Martian Mono", monospace;
-      font-weight: 700;
-      font-size: 20px;
-      line-height: 1.3;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
+      left: 50%;
+      max-width: 90vw;
+      color: var(--tab-color, var(--pink));
+      font-family: "Alpenkreuzer", "Orbitron", sans-serif;
+      font-weight: 400;
+      font-size: 150px;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      text-align: center;
+      text-shadow: 0 0 40px currentColor, 0 0 90px currentColor;
       writing-mode: horizontal-tb;
       white-space: normal;
+      overflow-wrap: anywhere;
       opacity: 0;
       pointer-events: none;
-      box-shadow: 0 0 16px rgba(255, 43, 214, 0.6);
-      z-index: 90;
-      transition: opacity 0.15s ease, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+      z-index: 300;
+      transform: translate(-50%, -50%) scale(0.333);
+      transition: opacity 0.25s ease, transform 0.25s ease;
     }
 
     .note-tab-wrap:hover .note-tab-heading {
       opacity: 1;
-      transform: translate(0, -50%);
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Spotlight: blur everything except the hovered tab and its giant
+       popout title. */
+    .views-viewport,
+    .note-tab-wrap {
+      transition: filter 0.25s ease;
+    }
+
+    #screen:has(.note-tab-wrap:hover) > .views-viewport,
+    #screen:has(.note-tab-wrap:hover) > .corner,
+    .notes-dock:has(.note-tab-wrap:hover) .note-tab-wrap:not(:hover) {
+      filter: blur(10px);
     }
 
     /* The notes view itself now fills the whole second "page" of the
@@ -607,23 +639,20 @@
       padding-left: 0;
     }
 
-    .note-card {
-      width: 100%;
-      height: 100%;
-      background-color: var(--bg);
-      background-image:
-        linear-gradient(var(--cyan-dim) 1px, transparent 1px),
-        linear-gradient(90deg, var(--cyan-dim) 1px, transparent 1px);
-      background-size: 48px 48px;
-      border: 3px solid var(--pink);
-      box-shadow: 0 0 50px rgba(255, 43, 214, 0.35), inset 0 0 80px rgba(0, 255, 242, 0.06);
-      clip-path: polygon(28px 0, 100% 0, 100% 100%, 0 100%, 0 28px);
-      display: flex;
-      flex-direction: column;
-      padding: 2px 90px;
-      animation: cardBorderGlow 3s ease-in-out infinite;
-    }
-
+.note-card {
+    width: 100%;
+    height: 100%;
+    background-color: #004eff;
+    background-image: linear-gradient(#1eff00 -2px, #000000 4px), linear-gradient(91deg, #66ff00 73px, #00000080 83px);
+    background-size: 48px 48px;
+    border-top: 10px solid #9dff33;
+    border-bottom: 10px solid #9dff33;
+    /* clip-path: polygon(28px 0, 100% 0, 100% 100%, 0 100%, 0 28px); */
+    display: flex;
+    flex-direction: column;
+    padding: 2px 50px;
+    animation: cardBorderGlow 3s cubic-bezier(0, -1.17, 0.83, 3.36) infinite;
+}
     @keyframes cardBorderGlow {
       0%, 100% { box-shadow: 0 0 50px rgba(255, 43, 214, 0.35), inset 0 0 80px rgba(0, 255, 242, 0.06); }
       50% { box-shadow: 0 0 70px rgba(0, 255, 242, 0.4), inset 0 0 90px rgba(255, 43, 214, 0.1); }
@@ -775,7 +804,7 @@
       border-left: 4px solid var(--pink);
       margin: 0;
       padding: 4px 0 4px 20px;
-      color: var(--text-dim);
+      color: #fff;
     }
 
     .md-line-rendered a {
@@ -783,10 +812,37 @@
       text-decoration: underline;
     }
 
+    /* Native <li> markers reserve a marker box whose width scales oddly at
+       this font-size, leaving a huge gap before the text. Custom ::before
+       bullets give exact, fixed spacing regardless of font size. */
     .md-line-rendered ul,
     .md-line-rendered ol {
-      padding-left: 1.3em;
       margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .md-line-rendered li {
+      position: relative;
+      margin: 0;
+      padding-left: 1em;
+    }
+    .md-line-rendered ul li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--pink);
+    }
+    .md-line-rendered ol {
+      counter-reset: md-ol;
+    }
+    .md-line-rendered ol li {
+      counter-increment: md-ol;
+    }
+    .md-line-rendered ol li::before {
+      content: counter(md-ol) ".";
+      position: absolute;
+      left: 0;
+      color: var(--pink);
     }
 
     /* Custom thick caret — the native hairline caret disappears on the blurry
@@ -819,24 +875,35 @@
     <span class="corner corner-bl"></span>
     <span class="corner corner-br"></span>
     <div class="glare" id="glare"></div>
-    <div class="shooting-star" id="shootingStar"></div>
 
     <div class="notes-dock" id="notesDock">
-      <div class="note-tab-wrap">
+      <div class="note-tab-wrap" style="--tab-color: #ff3b3b;">
         <button class="note-tab" type="button" data-note="1">NOTE_01</button>
         <span class="note-tab-heading" data-heading="1"></span>
       </div>
-      <div class="note-tab-wrap">
+      <div class="note-tab-wrap" style="--tab-color: #ff9f1c;">
         <button class="note-tab" type="button" data-note="2">NOTE_02</button>
         <span class="note-tab-heading" data-heading="2"></span>
       </div>
-      <div class="note-tab-wrap">
+      <div class="note-tab-wrap" style="--tab-color: #fff01f;">
         <button class="note-tab" type="button" data-note="3">NOTE_03</button>
         <span class="note-tab-heading" data-heading="3"></span>
       </div>
-      <div class="note-tab-wrap">
+      <div class="note-tab-wrap" style="--tab-color: #39ff6a;">
         <button class="note-tab" type="button" data-note="4">NOTE_04</button>
         <span class="note-tab-heading" data-heading="4"></span>
+      </div>
+      <div class="note-tab-wrap" style="--tab-color: #00fff2;">
+        <button class="note-tab" type="button" data-note="5">NOTE_05</button>
+        <span class="note-tab-heading" data-heading="5"></span>
+      </div>
+      <div class="note-tab-wrap" style="--tab-color: #3b82ff;">
+        <button class="note-tab" type="button" data-note="6">NOTE_06</button>
+        <span class="note-tab-heading" data-heading="6"></span>
+      </div>
+      <div class="note-tab-wrap" style="--tab-color: #ff2bd6;">
+        <button class="note-tab" type="button" data-note="7">NOTE_07</button>
+        <span class="note-tab-heading" data-heading="7"></span>
       </div>
     </div>
 
@@ -907,7 +974,6 @@
     const clockEl = document.getElementById('clock');
     const inputEl = document.getElementById('taskInput');
     const glareEl = document.getElementById('glare');
-    const starEl = document.getElementById('shootingStar');
     const fakeCaret = document.getElementById('fakeCaret');
 
     function load() {
@@ -935,7 +1001,7 @@
       if (items.length === 0) {
         const empty = document.createElement('div');
         empty.id = 'empty';
-        empty.textContent = 'NO TASKS — TYPE ABOVE AND PRESS ENTER';
+        empty.textContent = '- 0 - 0 - 0 -';
         listEl.appendChild(empty);
       }
 
@@ -1477,24 +1543,26 @@
     }
     scheduleRandom(triggerGlare, 10000, 22000);
 
-    starEl.addEventListener('animationend', () => starEl.classList.remove('active'));
-    function triggerShootingStar() {
+    // Spawns a fresh star element each time (instead of reusing one), so
+    // several can be in flight at once, anywhere on the screen.
+    function spawnShootingStar() {
       const rect = screenEl.getBoundingClientRect();
-      const startX = Math.random() * rect.width * 0.5;
-      const startY = Math.random() * rect.height * 0.5;
-      const dx = 320 + Math.random() * 260;
-      const dy = 130 + Math.random() * 160;
-      const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-      const dist = Math.hypot(dx, dy);
-      starEl.style.left = startX + 'px';
-      starEl.style.top = startY + 'px';
-      starEl.style.setProperty('--angle', angle + 'deg');
-      starEl.style.setProperty('--dist', dist + 'px');
-      starEl.classList.remove('active');
-      void starEl.offsetWidth;
-      starEl.classList.add('active');
+      const startX = Math.random() * rect.width * 0.85;
+      const startY = Math.random() * rect.height * 0.85;
+      const angleDeg = -35 + Math.random() * 70;
+      const dist = 260 + Math.random() * 380;
+      const angleRad = (angleDeg * Math.PI) / 180;
+
+      const star = document.createElement('div');
+      star.className = 'shooting-star';
+      star.style.left = startX + 'px';
+      star.style.top = startY + 'px';
+      star.style.setProperty('--angle', angleDeg + 'deg');
+      star.style.setProperty('--dist', dist + 'px');
+      star.addEventListener('animationend', () => star.remove());
+      screenEl.appendChild(star);
     }
-    scheduleRandom(triggerShootingStar, 12000, 26000);
+    scheduleRandom(spawnShootingStar, 2500, 6000);
 
     function tickClock() {
       const now = new Date();
