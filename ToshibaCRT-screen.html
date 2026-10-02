@@ -481,17 +481,10 @@
       overflow-wrap: anywhere;
       outline: none;
       caret-color: transparent;
-      animation: glitchJitter 2.1s infinite;
     }
-
-    .item:nth-child(4n+1) .text { animation-delay: 0s; }
-    .item:nth-child(4n+2) .text { animation-delay: -0.5s; }
-    .item:nth-child(4n+3) .text { animation-delay: -1s; }
-    .item:nth-child(4n+4) .text { animation-delay: -1.5s; }
 
     .text:focus {
       background: rgba(0, 255, 242, 0.06);
-      animation-play-state: paused;
     }
 
     .item.done .text {
@@ -533,6 +526,12 @@
     /* Notebook dock — always-visible neon tabs on the right edge. Clicking
        one pages the whole screen over to a full notes view (retro-menu
        style), rather than dropping an overlay on top of the checklist. */
+    /* The dock's own padding is the hitbox fix: it's real interactive box
+       (not just decoration), so mousemove is tracked well past the right
+       edge of the visible tabs — all the way past the screen's padding
+       gutter — instead of requiring the cursor land exactly on a narrow
+       tab. Tabs sit flush against the padding's inner edge (align-items:
+       flex-end), so this doesn't change where they visually render. */
     .notes-dock {
       position: absolute;
       top: 50%;
@@ -540,7 +539,9 @@
       transform: translateY(-50%);
       display: flex;
       flex-direction: column;
+      align-items: flex-end;
       gap: 8px;
+      padding: 50px 40px 50px 10px;
       z-index: 50;
     }
 
@@ -565,7 +566,11 @@
     cursor: var(--square-cursor);
     clip-path: polygon(0 12px, 12px 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
     box-shadow: 0 0 0 rgba(0, 255, 242, 0);
-    transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+    /* Continuous proximity-based magnify (set by JS as the mouse moves up
+       and down the dock, macOS-dock style) instead of a binary :hover jump. */
+    transform: translateX(var(--magnify-shift, 0px)) scale(var(--magnify-scale, 1));
+    transform-origin: right center;
+    transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.12s ease-out;
 }
 
     .note-tab.active {
@@ -575,28 +580,33 @@
       box-shadow: 0 0 14px var(--tab-color, var(--pink)), 0 0 28px var(--tab-color, var(--pink));
     }
 
-    /* Extrude — the tab shoots way out from the edge on hover. */
-    .note-tab-wrap:hover .note-tab {
+    /* The tab nearest the cursor (set by JS, not :hover — the whole padded
+       dock tracks the mouse continuously, so this is never a hard binary
+       jump between "on it" and "not on it"). */
+    .note-tab-wrap.dock-focus .note-tab {
       color: #000;
       background: var(--tab-color, var(--pink));
       border-color: var(--tab-color, var(--pink));
       box-shadow: 0 0 14px var(--tab-color, var(--pink)), 0 0 28px var(--tab-color, var(--pink));
-      transform: translateX(-64px);
-      width: 128px;
-      left: -64px;
     }
 
     .note-tab:active {
-      transform: scale(0.94);
+      transform: translateX(var(--magnify-shift, 0px)) scale(calc(var(--magnify-scale, 1) * 0.94));
     }
 
-    /* Giant centered title card, revealed full-screen on hover — the
-       backdrop blurs out so this is the only thing in focus. */
+    /* Giant centered title card, revealed full-screen for the focused tab —
+       the backdrop blurs out so this is the only thing in focus. Lives
+       outside #screen in the DOM (see the HTML near .fake-caret); a
+       position:fixed child of a flex container renders at zero size in
+       this engine, which is what made this text wrap one letter per line. */
     .note-tab-heading {
       position: fixed;
       top: 50%;
       left: 50%;
-      max-width: 90vw;
+      /* A vw-based max-width here, combined with position:fixed and % top/
+         left, collapses this element to zero width in this engine — use a
+         fixed px value instead (the screen itself is a known, fixed size). */
+      max-width: 1150px;
       color: var(--tab-color, var(--pink));
       font-family: "Alpenkreuzer", "Orbitron", sans-serif;
       font-weight: 400;
@@ -605,9 +615,8 @@
       letter-spacing: 0.02em;
       text-align: center;
       text-shadow: 0 0 40px currentColor, 0 0 90px currentColor;
-      writing-mode: horizontal-tb;
+      writing-mode: horizontal-tb !important;
       white-space: normal;
-      overflow-wrap: anywhere;
       opacity: 0;
       pointer-events: none;
       z-index: 300;
@@ -615,21 +624,21 @@
       transition: opacity 0.25s ease, transform 0.25s ease;
     }
 
-    .note-tab-wrap:hover .note-tab-heading {
+    .note-tab-heading.visible {
       opacity: 1;
       transform: translate(-50%, -50%) scale(1);
     }
 
-    /* Spotlight: blur everything except the hovered tab and its giant
+    /* Spotlight: blur everything except the focused tab and its giant
        popout title. */
     .views-viewport,
     .note-tab-wrap {
       transition: filter 0.25s ease;
     }
 
-    #screen:has(.note-tab-wrap:hover) > .views-viewport,
-    #screen:has(.note-tab-wrap:hover) > .corner,
-    .notes-dock:has(.note-tab-wrap:hover) .note-tab-wrap:not(:hover) {
+    #screen:has(.note-tab-wrap.dock-focus) > .views-viewport,
+    #screen:has(.note-tab-wrap.dock-focus) > .corner,
+    .notes-dock:has(.note-tab-wrap.dock-focus) .note-tab-wrap:not(.dock-focus) {
       filter: blur(10px);
     }
 
@@ -877,33 +886,26 @@
     <div class="glare" id="glare"></div>
 
     <div class="notes-dock" id="notesDock">
-      <div class="note-tab-wrap" style="--tab-color: #ff3b3b;">
+      <div class="note-tab-wrap" data-note="1" style="--tab-color: #ff3b3b;">
         <button class="note-tab" type="button" data-note="1">NOTE_01</button>
-        <span class="note-tab-heading" data-heading="1"></span>
       </div>
-      <div class="note-tab-wrap" style="--tab-color: #ff9f1c;">
+      <div class="note-tab-wrap" data-note="2" style="--tab-color: #ff9f1c;">
         <button class="note-tab" type="button" data-note="2">NOTE_02</button>
-        <span class="note-tab-heading" data-heading="2"></span>
       </div>
-      <div class="note-tab-wrap" style="--tab-color: #fff01f;">
+      <div class="note-tab-wrap" data-note="3" style="--tab-color: #fff01f;">
         <button class="note-tab" type="button" data-note="3">NOTE_03</button>
-        <span class="note-tab-heading" data-heading="3"></span>
       </div>
-      <div class="note-tab-wrap" style="--tab-color: #39ff6a;">
+      <div class="note-tab-wrap" data-note="4" style="--tab-color: #39ff6a;">
         <button class="note-tab" type="button" data-note="4">NOTE_04</button>
-        <span class="note-tab-heading" data-heading="4"></span>
       </div>
-      <div class="note-tab-wrap" style="--tab-color: #00fff2;">
+      <div class="note-tab-wrap" data-note="5" style="--tab-color: #00fff2;">
         <button class="note-tab" type="button" data-note="5">NOTE_05</button>
-        <span class="note-tab-heading" data-heading="5"></span>
       </div>
-      <div class="note-tab-wrap" style="--tab-color: #3b82ff;">
+      <div class="note-tab-wrap" data-note="6" style="--tab-color: #3b82ff;">
         <button class="note-tab" type="button" data-note="6">NOTE_06</button>
-        <span class="note-tab-heading" data-heading="6"></span>
       </div>
-      <div class="note-tab-wrap" style="--tab-color: #ff2bd6;">
+      <div class="note-tab-wrap" data-note="7" style="--tab-color: #ff2bd6;">
         <button class="note-tab" type="button" data-note="7">NOTE_07</button>
-        <span class="note-tab-heading" data-heading="7"></span>
       </div>
     </div>
 
@@ -924,7 +926,7 @@
                   src="./threeD/Tintanic.glb"
                   alt="Rotating status emblem — tap to switch skin"
                   auto-rotate
-                  rotation-per-second="18deg"
+                  rotation-per-second="36deg"
                   disable-pan
                   disable-zoom
                   disable-tap
@@ -966,6 +968,18 @@
   </div>
 
   <div class="fake-caret" id="fakeCaret"></div>
+
+  <!-- Direct children of <body>, NOT #screen: a position:fixed child of a
+       flex container (#screen is display:flex) renders at zero size in
+       this engine regardless of its own CSS — that's what was squashing
+       this text down to one letter per line. -->
+  <span class="note-tab-heading" data-heading="1" style="--tab-color: #ff3b3b;"></span>
+  <span class="note-tab-heading" data-heading="2" style="--tab-color: #ff9f1c;"></span>
+  <span class="note-tab-heading" data-heading="3" style="--tab-color: #fff01f;"></span>
+  <span class="note-tab-heading" data-heading="4" style="--tab-color: #39ff6a;"></span>
+  <span class="note-tab-heading" data-heading="5" style="--tab-color: #00fff2;"></span>
+  <span class="note-tab-heading" data-heading="6" style="--tab-color: #3b82ff;"></span>
+  <span class="note-tab-heading" data-heading="7" style="--tab-color: #ff2bd6;"></span>
 
   <script>
     const STORAGE_KEY = 'toshibaCrtChecklist';
@@ -1436,13 +1450,65 @@
     }
 
     function refreshTabHeading(id) {
-      const heading = notesDock.querySelector('.note-tab-heading[data-heading="' + id + '"]');
+      const heading = document.querySelector('.note-tab-heading[data-heading="' + id + '"]');
       if (heading) heading.textContent = notePreview(id);
     }
 
-    notesDock.querySelectorAll('.note-tab-heading').forEach((heading) => {
+    document.querySelectorAll('.note-tab-heading').forEach((heading) => {
       refreshTabHeading(heading.dataset.heading);
     });
+
+    // macOS-dock-style magnify: as the cursor moves up/down the (generously
+    // padded) dock, every tab continuously scales based on proximity to the
+    // cursor, instead of jumping between two states at a hard hover edge.
+    // The nearest tab (within range) becomes the "focused" one, driving the
+    // giant popout heading + background blur.
+    const dockWraps = Array.from(notesDock.querySelectorAll('.note-tab-wrap'));
+    const DOCK_INFLUENCE = 170;
+    const DOCK_MAX_SCALE = 1.45;
+    const DOCK_MAX_SHIFT = 70;
+    let dockFocusId = null;
+
+    function setDockFocus(id) {
+      if (id === dockFocusId) return;
+      dockFocusId = id;
+      dockWraps.forEach((wrap) => {
+        wrap.classList.toggle('dock-focus', wrap.dataset.note === id);
+      });
+      document.querySelectorAll('.note-tab-heading').forEach((heading) => {
+        heading.classList.toggle('visible', heading.dataset.heading === id);
+      });
+    }
+
+    function updateDockMagnify(mouseY) {
+      let closestWrap = null;
+      let closestDist = Infinity;
+      dockWraps.forEach((wrap) => {
+        const rect = wrap.getBoundingClientRect();
+        const center = rect.top + rect.height / 2;
+        const dist = Math.abs(mouseY - center);
+        if (dist < closestDist) {
+          closestDist = dist;
+          closestWrap = wrap;
+        }
+        const proximity = Math.max(0, 1 - dist / DOCK_INFLUENCE);
+        const eased = proximity * proximity * (3 - 2 * proximity);
+        wrap.style.setProperty('--magnify-scale', (1 + eased * (DOCK_MAX_SCALE - 1)).toFixed(3));
+        wrap.style.setProperty('--magnify-shift', (-eased * DOCK_MAX_SHIFT).toFixed(1) + 'px');
+      });
+      setDockFocus(closestWrap && closestDist < DOCK_INFLUENCE ? closestWrap.dataset.note : null);
+    }
+
+    function clearDockMagnify() {
+      dockWraps.forEach((wrap) => {
+        wrap.style.removeProperty('--magnify-scale');
+        wrap.style.removeProperty('--magnify-shift');
+      });
+      setDockFocus(null);
+    }
+
+    notesDock.addEventListener('mousemove', (e) => updateDockMagnify(e.clientY));
+    notesDock.addEventListener('mouseleave', clearDockMagnify);
 
     function showNotes(id) {
       activeNoteId = id;
