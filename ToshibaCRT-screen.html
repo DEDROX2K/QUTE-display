@@ -402,6 +402,7 @@
       border-left:8px solid #37ff00;
       transition: border-color 0.55s ease, background 0.2s ease, filter 0.2s ease;
       border-radius: 30px;
+      width: 95%;
     }
 
     /* Spotlight: the hovered row goes solid neon pink with black text/icons,
@@ -537,7 +538,7 @@
       position: absolute;
       top: 50%;
       right: 0;
-      transform: translateY(-50%);
+      transform: translateY(-40%);
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -1345,35 +1346,109 @@
       }
     }
 
-    // Clicking a rendered line takes over caret placement entirely (the
-    // native click would otherwise land inside the rendered HTML, which
-    // has no meaningful mapping back to raw markdown offsets).
+    // A plain click on a rendered line takes over caret placement (the
+    // native click would otherwise land inside the rendered HTML, which has
+    // no meaningful mapping back to raw markdown offsets). But mousedown
+    // must NOT preventDefault for that case — doing so blocked the browser
+    // from ever starting a text-selection drag, so dragging across lines
+    // to select 2-3 lines of text was simply impossible. Only the "click
+    // below the last line" case preventDefaults immediately, since there's
+    // no existing text there to drag-select.
     noteBodyField.addEventListener('mousedown', (e) => {
-      let target = e.target.closest('.md-line');
+      const target = e.target.closest('.md-line');
+      if (target) return; // let mousedown/drag proceed natively
       const lines = getLineDivs();
+      const last = lines[lines.length - 1];
+      if (!last) return;
+      e.preventDefault();
+      activateLine(lines.length - 1, 'end');
+    });
 
-      if (!target) {
-        // Clicked in empty space below the last line — land at its end.
-        target = lines[lines.length - 1];
-        if (!target) return;
-        e.preventDefault();
-        activateLine(lines.length - 1, 'end');
-        return;
-      }
+    noteBodyField.addEventListener('click', (e) => {
+      const target = e.target.closest('.md-line');
+      if (!target || target.classList.contains('md-line-raw')) return;
 
-      if (target.classList.contains('md-line-raw')) return; // already editable
+      // A drag just happened (the mousedown above let it run natively) —
+      // leave the selection alone instead of collapsing it into edit mode.
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.toString().length > 0) return;
 
+      const lines = getLineDivs();
       const index = lines.indexOf(target);
       const raw = target.dataset.raw || '';
       const rect = target.getBoundingClientRect();
       const ratio = rect.width ? (e.clientX - rect.left) / rect.width : 0;
       const approxOffset = Math.round(Math.max(0, Math.min(1, ratio)) * raw.length);
-      e.preventDefault();
       activateLine(index, approxOffset);
     });
 
+    // ArrowUp/Down need to step row-by-row through a (possibly word-wrapped)
+    // line's own visual rows before jumping to the neighboring line —
+    // otherwise a long wrapped line never lets you move the caret up/down
+    // through its own rows, skipping straight to the next paragraph instead
+    // (the reported bug). This is done by hand rather than delegating to the
+    // browser's native vertical caret movement: at the boundary between two
+    // stacked .md-line divs, native ArrowDown skips the wrapped line's true
+    // last row and jumps straight into the next div (confirmed by measuring
+    // each row's rect — the last row's own bottom edge sits past the line
+    // div's bounding box, so the browser's target point for "one row down"
+    // lands in the next div instead of on that last row).
+    function getLineRows(el) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = Array.from(range.getClientRects());
+      const rows = [];
+      for (const r of rects) {
+        const last = rows[rows.length - 1];
+        if (last && Math.abs(last.top - r.top) < 2) {
+          last.bottom = Math.max(last.bottom, r.bottom);
+        } else {
+          rows.push({ top: r.top, bottom: r.bottom });
+        }
+      }
+      if (!rows.length) {
+        const elRect = el.getBoundingClientRect();
+        rows.push({ top: elRect.top, bottom: elRect.bottom });
+      }
+      return rows;
+    }
+
+    function currentCaretRow(rows, caretRect) {
+      const mid = caretRect.top + caretRect.height / 2;
+      let best = 0;
+      let bestDist = Infinity;
+      rows.forEach((row, i) => {
+        const dist = Math.abs((row.top + row.bottom) / 2 - mid);
+        if (dist < bestDist) { bestDist = dist; best = i; }
+      });
+      return best;
+    }
+
+    function moveCaretToRow(row, x) {
+      const y = (row.top + row.bottom) / 2;
+      let range = null;
+      if (document.caretRangeFromPoint) {
+        range = document.caretRangeFromPoint(x, y);
+      } else if (document.caretPositionFromPoint) {
+        const pos = document.caretPositionFromPoint(x, y);
+        if (pos) {
+          range = document.createRange();
+          range.setStart(pos.offsetNode, pos.offset);
+          range.collapse(true);
+        }
+      }
+      if (!range) return false;
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return true;
+    }
+
     noteBodyField.addEventListener('keydown', (e) => {
       if (bodyActiveLine === -1) return;
+      // Never hijack Shift+Arrow (extending a selection) or Ctrl/Cmd+Arrow
+      // (word/line jumps) — let the browser's native selection handling run.
+      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
       const lines = getLineDivs();
       const el = lines[bodyActiveLine];
       if (!el) return;
@@ -1426,15 +1501,29 @@
         return;
       }
 
-      if (e.key === 'ArrowDown' && bodyActiveLine < lines.length - 1) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        activateLine(bodyActiveLine + 1, 'start');
-        return;
-      }
-
-      if (e.key === 'ArrowUp' && bodyActiveLine > 0) {
-        e.preventDefault();
-        activateLine(bodyActiveLine - 1, 'end');
+        const caretRange = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+        if (!caretRange) return;
+        caretRange.collapse(true);
+        const caretRect = measureCaretRect(caretRange);
+        const rows = getLineRows(el);
+        const rowIndex = currentCaretRow(rows, caretRect);
+        if (e.key === 'ArrowDown') {
+          if (rowIndex < rows.length - 1) {
+            moveCaretToRow(rows[rowIndex + 1], caretRect.left);
+            updateFakeCaret();
+          } else if (bodyActiveLine < lines.length - 1) {
+            activateLine(bodyActiveLine + 1, 'start');
+          }
+        } else {
+          if (rowIndex > 0) {
+            moveCaretToRow(rows[rowIndex - 1], caretRect.left);
+            updateFakeCaret();
+          } else if (bodyActiveLine > 0) {
+            activateLine(bodyActiveLine - 1, 'end');
+          }
+        }
         return;
       }
     });
