@@ -267,6 +267,20 @@
       animation: glitchShiftB 2.4s infinite;
     }
 
+    /* Per-letter decode-in for the "CHECKLIST" title phase: each letter
+       drops down into place, staggered via animation-delay set in JS, while
+       a scramble interval cycles it through random characters until it
+       lands. */
+    .title-letter {
+      display: inline-block;
+      animation: letterDrop 0.4s ease-out both;
+    }
+    @keyframes letterDrop {
+      0% { transform: translateY(-28px); opacity: 0; }
+      60% { opacity: 1; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
     .header-right {
       display: flex;
       align-items: center;
@@ -327,15 +341,6 @@
       height: 100%;
       --poster-color: transparent;
       pointer-events: none;
-    }
-
-    #clock {
-      font-family: "Orbitron", sans-serif;
-      font-weight: 700;
-      font-size: 38px;
-      letter-spacing: 3px;
-      color: var(--pink);
-      white-space: nowrap;
     }
 
     #inputRow {
@@ -894,7 +899,6 @@
                   <div class="header-clock-hand" id="rotorHand"></div>
                 </div>
               </div>
-              <span id="clock">00:00:00</span>
               <div class="status-badge" id="themeBadge" title="Tap to switch skin">
                 <model-viewer
                   src="./threeD/Tintanic.glb"
@@ -955,7 +959,7 @@
     const STORAGE_KEY = 'toshibaCrtChecklist';
     const screenEl = document.getElementById('screen');
     const listEl = document.getElementById('list');
-    const clockEl = document.getElementById('clock');
+    const titleEl = document.getElementById('title');
     const inputEl = document.getElementById('taskInput');
     const glareEl = document.getElementById('glare');
     const fakeCaret = document.getElementById('fakeCaret');
@@ -1780,15 +1784,85 @@
     }
     scheduleRandom(spawnShootingStar, 2500, 6000);
 
-    function tickClock() {
-      const now = new Date();
+    // Title cycles every 3s through: live time -> "CHECKLIST" (scrambling
+    // downward into place, letter by letter) -> weekday + year -> repeat.
+    // data-text is kept in sync with whatever is actually on screen so the
+    // existing glitch RGB-split pseudo-elements (#title::before/::after,
+    // which read attr(data-text)) never show stale text.
+    const TITLE_PHASES = ['time', 'checklist', 'date'];
+    const TITLE_WORD = 'CHECKLIST';
+    const SCRAMBLE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%&*';
+    const WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+    let titlePhaseIndex = 0;
+    let scrambleTimer = null;
+
+    function formatClockTime(now) {
       const hh = String(now.getHours()).padStart(2, '0');
       const mm = String(now.getMinutes()).padStart(2, '0');
       const ss = String(now.getSeconds()).padStart(2, '0');
-      clockEl.textContent = `${hh}:${mm}:${ss}`;
+      return `${hh}:${mm}:${ss}`;
     }
-    tickClock();
-    setInterval(tickClock, 1000);
+
+    function formatDateLine(now) {
+      return `${WEEKDAYS[now.getDay()]} ${now.getFullYear()}`;
+    }
+
+    function setTitleText(text) {
+      titleEl.textContent = text;
+      titleEl.setAttribute('data-text', text);
+    }
+
+    function playChecklistScramble() {
+      titleEl.innerHTML = '';
+      titleEl.setAttribute('data-text', TITLE_WORD);
+      const dropDuration = 400;
+      const stagger = 55;
+      const letters = [...TITLE_WORD].map((ch, i) => {
+        const span = document.createElement('span');
+        span.className = 'title-letter';
+        span.textContent = ch;
+        span.style.animationDelay = (i * stagger) + 'ms';
+        titleEl.appendChild(span);
+        return { span, ch, revealAt: i * stagger + dropDuration };
+      });
+      const start = performance.now();
+      scrambleTimer = setInterval(() => {
+        const elapsed = performance.now() - start;
+        let allDone = true;
+        letters.forEach(({ span, ch, revealAt }) => {
+          if (elapsed >= revealAt) {
+            span.textContent = ch;
+          } else {
+            allDone = false;
+            span.textContent = SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
+          }
+        });
+        if (allDone) {
+          clearInterval(scrambleTimer);
+          scrambleTimer = null;
+        }
+      }, 45);
+    }
+
+    function renderTitlePhase() {
+      if (scrambleTimer) {
+        clearInterval(scrambleTimer);
+        scrambleTimer = null;
+      }
+      const phase = TITLE_PHASES[titlePhaseIndex];
+      if (phase === 'time') setTitleText(formatClockTime(new Date()));
+      else if (phase === 'checklist') playChecklistScramble();
+      else setTitleText(formatDateLine(new Date()));
+    }
+
+    renderTitlePhase();
+    setInterval(() => {
+      titlePhaseIndex = (titlePhaseIndex + 1) % TITLE_PHASES.length;
+      renderTitlePhase();
+    }, 3000);
+    setInterval(() => {
+      if (TITLE_PHASES[titlePhaseIndex] === 'time') setTitleText(formatClockTime(new Date()));
+    }, 1000);
 
     // Random-burst rotor, ported from the original checklist's engine-rotor
     // indicator: spins in irregular bursts (not a real analog second hand).
