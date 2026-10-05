@@ -14,3 +14,7 @@ dist/
 *.swp
 Thumbs.db
 Desktop.ini
+
+# User-provided Music page background images (see music-backgrounds/README.md)
+music-backgrounds/*
+!music-backgrounds/README.md

@@ -1,5 +1,6 @@
 const http = require("http");
 const { spawn } = require("child_process");
+const fs = require("fs");
 const path = require("path");
 
 const PORT = 17888;
@@ -7,6 +8,8 @@ const clients = new Set();
 const watcherPath = path.join(__dirname, "watcher.ps1");
 const mediaSessionPath = path.join(__dirname, "media-session.ps1");
 const spectrumPath = path.join(__dirname, "spectrum.py");
+const musicBackgroundsPath = path.join(__dirname, "..", "music-backgrounds");
+const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".bmp"]);
 let latestMediaState = null;
 
 function broadcast(payload) {
@@ -163,6 +166,17 @@ const server = http.createServer((req, res) => {
   if (req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ ok: true, clients: clients.size }));
+    return;
+  }
+
+  if (req.url === "/music-backgrounds" && req.method === "GET") {
+    fs.readdir(musicBackgroundsPath, (error, files) => {
+      const images = error
+        ? []
+        : files.filter((name) => IMAGE_EXTENSIONS.has(path.extname(name).toLowerCase()));
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(images));
+    });
     return;
   }
 

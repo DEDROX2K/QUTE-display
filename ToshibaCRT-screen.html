@@ -835,18 +835,30 @@
        alike; only the presentation changed here, not the data pipeline. */
     .music-view {
       position: relative;
-      background: radial-gradient(ellipse at 50% 15%, #0a1020 0%, #020306 65%);
+      background-color: #020306;
+      background-size: cover;
+      background-position: center;
       overflow: hidden;
     }
 
+    /* Dark scrim so the bars/labels stay legible over whatever photo is
+       currently rotated in as the background (see refreshMusicBackgrounds). */
     .music-view::before {
       content: "";
       position: absolute;
       inset: 0;
-      background-image: radial-gradient(circle, rgba(140, 220, 255, 0.12) 1px, transparent 1.6px);
-      background-size: 7px 7px;
+      background: rgba(2, 3, 6, 0.6);
       pointer-events: none;
       z-index: 1;
+    }
+
+    .music-header {
+      position: relative;
+      z-index: 2;
+      flex: 0 0 auto;
+      display: flex;
+      justify-content: space-between;
+      padding: 36px 60px 0;
     }
 
     .eq-panel {
@@ -857,9 +869,9 @@
       display: grid;
       grid-template-columns: auto repeat(10, 1fr) auto;
       grid-template-rows: 1fr auto;
-      column-gap: 10px;
+      /* column-gap: 10px;
       row-gap: 26px;
-      padding: 56px 60px 20px;
+      padding: 56px 60px 20px; */
     }
 
     .eq-scale {
@@ -869,9 +881,9 @@
       align-items: center;
       justify-content: space-between;
       height: 100%;
-      padding: 0 10px;
+      padding: 0 40px;
       font-family: "VCR", "Martian Mono", monospace;
-      font-size: 18px;
+      font-size: 28px;
       color: #7fe8ff;
       text-shadow: 0 0 8px rgba(127, 232, 255, 0.7);
     }
@@ -895,7 +907,7 @@
       flex: 1 1 auto;
       position: relative;
       margin: 0 12px;
-      background: rgba(140, 220, 255, 0.06);
+      background: rgb(0, 0, 0);
     }
 
     .eq-bar {
@@ -903,13 +915,41 @@
       inset: 0;
       --level: 0%;
       background:
-        linear-gradient(to top, transparent 0%, transparent var(--level), rgba(2, 4, 10, 0.94) var(--level), rgba(2, 4, 10, 0.94) 100%),
-        linear-gradient(to top, #0a6cff 0%, #17d4ff 30%, #39ff6a 56%, #ffe135 80%, #ff3b3b 100%);
-      mask-image: repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
+        linear-gradient(to top, transparent 0%, transparent var(--level), rgb(2, 4, 10) var(--level), rgb(2, 4, 10) 100%),
+        linear-gradient(to top, #000000 0%, #ffffff 05%, #00f7ff 10%, #a6ff00 30%, #ff0000 39%, #a162ff 100%);
+      /* mask-image: repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
       -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
       filter:
         drop-shadow(0 0 10px rgba(23, 212, 255, 0.45))
-        drop-shadow(0 0 16px rgba(255, 59, 59, 0.25));
+        drop-shadow(0 0 16px rgba(255, 59, 59, 0.25)); */
+    }
+
+    /* Peak-hold: a thin bright line that jumps to a fresh high instantly and
+       then falls back down under its own simulated gravity (see
+       updatePeaks in the script) rather than tracking --level directly. */
+    .eq-peak {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 4px;
+      --peak: 0%;
+      bottom: var(--peak);
+      background: #fff;
+      box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.9);
+    }
+
+    .eq-particle {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      pointer-events: none;
+      animation: eqParticleBurst 0.7s ease-out forwards;
+    }
+
+    @keyframes eqParticleBurst {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--px), var(--py)) scale(0.2); opacity: 0; }
     }
 
     .eq-freq-label {
@@ -928,15 +968,7 @@
       text-shadow: none;
     }
 
-    .music-footer {
-      position: relative;
-      z-index: 2;
-      flex: 0 0 auto;
-      display: flex;
-      padding: 0 60px 40px;
-    }
-
-    .music-footer .note-footer-btn {
+    .music-header .note-footer-btn {
       color: #7fe8ff;
       text-shadow: 0 0 10px rgba(127, 232, 255, 0.8);
     }
@@ -1143,20 +1175,24 @@
         </section>
 
         <section class="view music-view" aria-label="Music">
+          <div class="music-header">
+            <button class="note-footer-btn" id="musicBackBtn" type="button">GO BACK</button>
+            <button class="note-footer-btn" id="musicNotebookBtn" type="button">NOTEBOOK</button>
+          </div>
           <div class="eq-panel">
             <div class="eq-scale eq-scale-left" aria-hidden="true">
               <span>10</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>+</span><span class="eq-tick"></span><span>0</span><span class="eq-tick"></span><span>&minus;</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>10</span>
             </div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar0"></div></div></div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar1"></div></div></div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar2"></div></div></div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar3"></div></div></div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar4"></div></div></div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar5"></div></div></div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar6"></div></div></div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar7"></div></div></div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar8"></div></div></div>
-            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar9"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar0"></div><div class="eq-peak" id="eqPeak0"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar1"></div><div class="eq-peak" id="eqPeak1"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar2"></div><div class="eq-peak" id="eqPeak2"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar3"></div><div class="eq-peak" id="eqPeak3"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar4"></div><div class="eq-peak" id="eqPeak4"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar5"></div><div class="eq-peak" id="eqPeak5"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar6"></div><div class="eq-peak" id="eqPeak6"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar7"></div><div class="eq-peak" id="eqPeak7"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar8"></div><div class="eq-peak" id="eqPeak8"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar9"></div><div class="eq-peak" id="eqPeak9"></div></div></div>
             <div class="eq-scale eq-scale-right" aria-hidden="true">
               <span>10</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>5</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>0</span>
             </div>
@@ -1172,9 +1208,6 @@
             <span class="eq-freq-label">8K</span>
             <span class="eq-freq-label">16K</span>
             <span class="eq-freq-label eq-corner">[Hz]</span>
-          </div>
-          <div class="music-footer">
-            <button class="note-footer-btn" id="musicBackBtn" type="button">GO BACK</button>
           </div>
         </section>
       </div>
@@ -1903,8 +1936,11 @@
     notesDock.addEventListener('mousemove', (e) => updateDockMagnify(e.clientY));
     notesDock.addEventListener('mouseleave', clearDockMagnify);
 
+    let lastNoteId = '1';
+
     function showNotes(id) {
       activeNoteId = id;
+      lastNoteId = id;
       const note = getNote(id);
       noteTitleField.textContent = note.title;
       buildBodyLines(note.body);
@@ -1931,6 +1967,7 @@
     document.getElementById('noteBackBtn').addEventListener('click', showChecklist);
     document.getElementById('noteMusicBtn').addEventListener('click', showMusic);
     document.getElementById('musicBackBtn').addEventListener('click', showChecklist);
+    document.getElementById('musicNotebookBtn').addEventListener('click', () => showNotes(lastNoteId));
 
     // Live 10-band spectrum, from the local bridge's WASAPI loopback capture
     // of the system's actual audio output (bridge/spectrum.py) — reacts to
@@ -1940,7 +1977,60 @@
     const EQ_BAR_COUNT = 10;
     const EQ_SMOOTHING = 0.35;
     const eqBars = Array.from({ length: EQ_BAR_COUNT }, (_, i) => document.getElementById(`eqBar${i}`));
+    const eqPeaks = Array.from({ length: EQ_BAR_COUNT }, (_, i) => document.getElementById(`eqPeak${i}`));
     const eqLevels = new Array(EQ_BAR_COUNT).fill(0);
+
+    // Peak-hold lines: each jumps to a fresh high instantly, then falls back
+    // down under its own simulated gravity (accelerating the longer it's
+    // been since the last peak) rather than snapping straight back to the
+    // live level — the classic hardware VU-meter behaviour. A peak landing
+    // at/near the very top also throws off a little shower of particles.
+    const PEAK_GRAVITY = 0.0000022;
+    const PEAK_PARTICLE_THRESHOLD = 0.92;
+    const PARTICLE_COLORS = ['#17d4ff', '#39ff6a', '#ffe135', '#ff3b3b'];
+    const peakLevels = new Array(EQ_BAR_COUNT).fill(0);
+    const peakVelocity = new Array(EQ_BAR_COUNT).fill(0);
+    let lastPeakTick = performance.now();
+
+    function spawnEqParticles(barIndex, atPercent) {
+      const track = eqBars[barIndex]?.parentElement;
+      if (!track) return;
+      const count = 4 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < count; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'eq-particle';
+        particle.style.left = `calc(${Math.random() * 100}% - 2px)`;
+        particle.style.bottom = atPercent + '%';
+        particle.style.background = PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)];
+        const angle = Math.PI + Math.random() * Math.PI; // upward-ish spread
+        const dist = 18 + Math.random() * 26;
+        particle.style.setProperty('--px', (Math.cos(angle) * dist).toFixed(1) + 'px');
+        particle.style.setProperty('--py', (Math.sin(angle) * dist).toFixed(1) + 'px');
+        particle.addEventListener('animationend', () => particle.remove());
+        track.appendChild(particle);
+      }
+    }
+
+    function updatePeaks(target) {
+      const now = performance.now();
+      const dt = Math.min(now - lastPeakTick, 100);
+      lastPeakTick = now;
+      for (let i = 0; i < EQ_BAR_COUNT; i++) {
+        const level = target[i] ?? 0;
+        if (level > peakLevels[i]) {
+          const wasBelowThreshold = peakLevels[i] < PEAK_PARTICLE_THRESHOLD;
+          peakLevels[i] = level;
+          peakVelocity[i] = 0;
+          if (level >= PEAK_PARTICLE_THRESHOLD && wasBelowThreshold) {
+            spawnEqParticles(i, level * 100);
+          }
+        } else {
+          peakVelocity[i] += PEAK_GRAVITY * dt;
+          peakLevels[i] = Math.max(level, peakLevels[i] - peakVelocity[i] * dt);
+        }
+        eqPeaks[i]?.style.setProperty('--peak', (peakLevels[i] * 100).toFixed(1) + '%');
+      }
+    }
 
     function setEqLevels(target) {
       for (let i = 0; i < EQ_BAR_COUNT; i++) {
@@ -1948,6 +2038,7 @@
         eqLevels[i] += (level - eqLevels[i]) * EQ_SMOOTHING;
         eqBars[i]?.style.setProperty('--level', (eqLevels[i] * 100).toFixed(1) + '%');
       }
+      updatePeaks(target);
     }
 
     function connectSpectrumBridge() {
@@ -1964,6 +2055,39 @@
       };
     }
     connectSpectrumBridge();
+
+    // Music page background: cycles through whatever images are dropped in
+    // music-backgrounds/, switching every 30s. The bridge lists the folder
+    // (plain client-side JS can't list a local directory on its own); the
+    // images themselves load directly from the page's own origin.
+    const musicView = document.querySelector('.music-view');
+    let musicBgFiles = [];
+    let musicBgIndex = 0;
+
+    async function refreshMusicBackgrounds() {
+      try {
+        const res = await fetch('http://127.0.0.1:17888/music-backgrounds');
+        const files = await res.json();
+        if (Array.isArray(files)) musicBgFiles = files;
+      } catch {
+        // Bridge not running — leave whatever background is already set.
+      }
+    }
+
+    function applyMusicBackground() {
+      if (!musicBgFiles.length) {
+        musicView.style.backgroundImage = 'none';
+        return;
+      }
+      const file = musicBgFiles[musicBgIndex % musicBgFiles.length];
+      musicBgIndex++;
+      musicView.style.backgroundImage = `url('music-backgrounds/${encodeURIComponent(file)}')`;
+    }
+
+    refreshMusicBackgrounds().then(applyMusicBackground);
+    setInterval(() => {
+      refreshMusicBackgrounds().then(applyMusicBackground);
+    }, 30000);
 
     // Click is bound to the whole padded wrap, not just the slim visible
     // tab button — the wrap is the real hit target (see .notes-dock's
