@@ -28,6 +28,10 @@
       src: url("./Fonts/ppneuebit-bold.otf") format("opentype");
       font-weight: 700;
     }
+    @font-face {
+      font-family: "VCR";
+      src: url("./Fonts/VCR.ttf") format("truetype");
+    }
 
     :root {
       /* Calibrated against the physical Toshiba C-690B's visible screen area */
@@ -821,22 +825,40 @@
     .note-stripe span:nth-child(4) { background: #f2924b; }
     .note-stripe span:nth-child(5) { background: #e3402b; }
 
-    /* Music view: a vintage green graphic-EQ plate. Each .eq-bar's --level
-       (0-100%) is driven live from the bridge's /events SSE spectrum
-       frames (see spectrum.py) — a real 10-band FFT of whatever's coming
-       out of the system's audio output, local player or Chrome tab alike. */
+    /* Music view: a 90s/2000s car-stereo DSP display — dot-matrix VFD
+       texture, a fanned perspective "stage" of bars, and a fixed
+       blue-to-red colour ramp per bar (loudness-coded like a real VU
+       meter) instead of a single flat colour. Each .eq-bar's --level
+       (0-100%) is still driven live from the bridge's /events SSE
+       spectrum frames (see spectrum.py) — a real 10-band FFT of whatever's
+       coming out of the system's audio output, local player or Chrome tab
+       alike; only the presentation changed here, not the data pipeline. */
     .music-view {
-      background: #020905;
+      position: relative;
+      background: radial-gradient(ellipse at 50% 15%, #0a1020 0%, #020306 65%);
+      overflow: hidden;
+    }
+
+    .music-view::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle, rgba(140, 220, 255, 0.12) 1px, transparent 1.6px);
+      background-size: 7px 7px;
+      pointer-events: none;
+      z-index: 1;
     }
 
     .eq-panel {
+      position: relative;
+      z-index: 2;
       flex: 1 1 auto;
       min-height: 0;
       display: grid;
       grid-template-columns: auto repeat(10, 1fr) auto;
       grid-template-rows: 1fr auto;
       column-gap: 10px;
-      row-gap: 24px;
+      row-gap: 26px;
       padding: 56px 60px 20px;
     }
 
@@ -848,9 +870,10 @@
       justify-content: space-between;
       height: 100%;
       padding: 0 10px;
-      font-family: "Martian Mono", monospace;
-      font-size: 17px;
-      color: rgba(200, 255, 215, 0.8);
+      font-family: "VCR", "Martian Mono", monospace;
+      font-size: 18px;
+      color: #7fe8ff;
+      text-shadow: 0 0 8px rgba(127, 232, 255, 0.7);
     }
 
     .eq-tick {
@@ -865,48 +888,57 @@
       grid-row: 1;
       height: 100%;
       display: flex;
-      border-left: 1px solid rgba(180, 255, 200, 0.12);
+      border-left: 1px solid rgba(140, 220, 255, 0.14);
     }
 
     .eq-bar-track {
       flex: 1 1 auto;
       position: relative;
       margin: 0 12px;
-      background: rgba(180, 255, 200, 0.05);
+      background: rgba(140, 220, 255, 0.06);
     }
 
     .eq-bar {
       position: absolute;
       inset: 0;
       --level: 0%;
-      background: linear-gradient(
-        to top,
-        #39ff6a 0%, #39ff6a var(--level),
-        rgba(200, 255, 215, 0.14) var(--level), rgba(200, 255, 215, 0.14) 100%
-      );
+      background:
+        linear-gradient(to top, transparent 0%, transparent var(--level), rgba(2, 4, 10, 0.94) var(--level), rgba(2, 4, 10, 0.94) 100%),
+        linear-gradient(to top, #0a6cff 0%, #17d4ff 30%, #39ff6a 56%, #ffe135 80%, #ff3b3b 100%);
       mask-image: repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
       -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
-      filter: drop-shadow(0 0 12px rgba(57, 255, 106, 0.6));
+      filter:
+        drop-shadow(0 0 10px rgba(23, 212, 255, 0.45))
+        drop-shadow(0 0 16px rgba(255, 59, 59, 0.25));
     }
 
     .eq-freq-label {
       grid-row: 2;
       text-align: center;
-      font-family: "Martian Mono", monospace;
-      font-size: 19px;
+      font-family: "VCR", "Martian Mono", monospace;
+      font-size: 20px;
       letter-spacing: 1px;
-      color: rgba(200, 255, 215, 0.85);
+      color: #7fe8ff;
+      text-shadow: 0 0 8px rgba(127, 232, 255, 0.7);
     }
 
     .eq-freq-label.eq-corner {
-      font-size: 16px;
-      color: rgba(200, 255, 215, 0.55);
+      font-size: 17px;
+      color: rgba(127, 232, 255, 0.6);
+      text-shadow: none;
     }
 
     .music-footer {
+      position: relative;
+      z-index: 2;
       flex: 0 0 auto;
       display: flex;
       padding: 0 60px 40px;
+    }
+
+    .music-footer .note-footer-btn {
+      color: #7fe8ff;
+      text-shadow: 0 0 10px rgba(127, 232, 255, 0.8);
     }
 
     /* Obsidian-style live preview: every line renders as formatted markdown
