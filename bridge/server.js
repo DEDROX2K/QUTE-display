@@ -6,6 +6,7 @@ const PORT = 17888;
 const clients = new Set();
 const watcherPath = path.join(__dirname, "watcher.ps1");
 const mediaSessionPath = path.join(__dirname, "media-session.ps1");
+const spectrumPath = path.join(__dirname, "spectrum.py");
 let latestMediaState = null;
 
 function broadcast(payload) {
@@ -98,6 +99,38 @@ function startWatcher() {
   watcher.on("exit", (code) => {
     console.error(`Watcher exited (${code}). Restarting in 3s...`);
     setTimeout(startWatcher, 3000);
+  });
+}
+
+function startSpectrum() {
+  const spectrum = spawn("python", [spectrumPath], { stdio: ["ignore", "pipe", "pipe"] });
+
+  let buffer = "";
+
+  spectrum.stdout.on("data", (chunk) => {
+    buffer += chunk.toString();
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      try {
+        broadcast(JSON.parse(trimmed));
+      } catch {
+        // Ignore malformed spectrum output.
+      }
+    }
+  });
+
+  spectrum.stderr.on("data", (chunk) => {
+    process.stderr.write(chunk);
+  });
+
+  spectrum.on("exit", (code) => {
+    console.error(`Spectrum analyzer exited (${code}). Restarting in 3s...`);
+    setTimeout(startSpectrum, 3000);
   });
 }
 
@@ -226,4 +259,5 @@ server.listen(PORT, "127.0.0.1", () => {
   console.log(`QUTE notification bridge on http://127.0.0.1:${PORT}`);
   console.log("SSE stream: /events");
   startWatcher();
+  startSpectrum();
 });

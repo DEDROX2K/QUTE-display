@@ -223,22 +223,27 @@
 
     .views-track {
       display: flex;
-      width: 200%;
+      width: 300%;
       height: 100%;
       transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    .views-track.show-notes {
-      transform: translateX(-50%);
-    }
+    .views-track[data-page="notes"] { transform: translateX(-33.3334%); }
+    .views-track[data-page="music"] { transform: translateX(-66.6667%); }
 
     .view {
-      width: 50%;
-      flex: 0 0 50%;
+      width: 33.3334%;
+      flex: 0 0 33.3334%;
       height: 100%;
       min-width: 0;
       display: flex;
       flex-direction: column;
+    }
+
+    /* The note-tab dock is a persistent overlay over checklist + notes, but
+       has no place on the music page. */
+    #screen:has(.views-track[data-page="music"]) .notes-dock {
+      display: none;
     }
 
     header {
@@ -691,17 +696,18 @@
     .note-card {
       flex: 1 1 auto;
       min-height: 0;
-      margin: 46px 46px 0;
+      margin: 24px 24px 0;
       background: #000;
       border-radius: 48px;
-      border: 22px solid var(--metro-gold);
+      border: 5px solid var(--metro-gold);
       box-shadow:
-        0 0 0 14px var(--metro-ring),
-        0 0 0 30px var(--metro-gold);
-      position: relative;
+        0 0 0 8px var(--metro-ring),
+        0 0 0 11px var(--metro-gold),
+        0 0 0 18px var(--metro-ring),
+        0 0 0 21px var(--metro-gold);
       display: flex;
       flex-direction: column;
-      padding: 56px 64px 10px;
+      padding: 56px 64px 40px;
     }
 
     .note-page {
@@ -764,19 +770,12 @@
       pointer-events: none;
     }
 
-    /* Sits on the card's own border rather than in a separate strip above
-       it: a negative bottom margin (matching the border's thickness) pulls
-       the row down out of the padding box so it straddles the gold border
-       itself, with the card left un-clipped (no overflow:hidden) so it
-       isn't cut off. */
     .note-footer {
       flex: 0 0 auto;
       display: flex;
       align-items: center;
       gap: 26px;
-      margin: 24px 0 -22px;
-      position: relative;
-      z-index: 1;
+      padding-top: 32px;
     }
 
     .note-footer-btn {
@@ -805,8 +804,9 @@
 
     .note-footer-divider {
       flex: 1 1 auto;
-      height: 22px;
-      background: var(--metro-gold);
+      height: 12px;
+      border-top: 4px solid var(--metro-gold);
+      border-bottom: 4px solid var(--metro-gold);
     }
 
     .note-stripe {
@@ -820,6 +820,94 @@
     .note-stripe span:nth-child(3) { background: #f5b8ef; }
     .note-stripe span:nth-child(4) { background: #f2924b; }
     .note-stripe span:nth-child(5) { background: #e3402b; }
+
+    /* Music view: a vintage green graphic-EQ plate. Each .eq-bar's --level
+       (0-100%) is driven live from the bridge's /events SSE spectrum
+       frames (see spectrum.py) — a real 10-band FFT of whatever's coming
+       out of the system's audio output, local player or Chrome tab alike. */
+    .music-view {
+      background: #020905;
+    }
+
+    .eq-panel {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: auto repeat(10, 1fr) auto;
+      grid-template-rows: 1fr auto;
+      column-gap: 10px;
+      row-gap: 24px;
+      padding: 56px 60px 20px;
+    }
+
+    .eq-scale {
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100%;
+      padding: 0 10px;
+      font-family: "Martian Mono", monospace;
+      font-size: 17px;
+      color: rgba(200, 255, 215, 0.8);
+    }
+
+    .eq-tick {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.55;
+    }
+
+    .eq-col {
+      grid-row: 1;
+      height: 100%;
+      display: flex;
+      border-left: 1px solid rgba(180, 255, 200, 0.12);
+    }
+
+    .eq-bar-track {
+      flex: 1 1 auto;
+      position: relative;
+      margin: 0 12px;
+      background: rgba(180, 255, 200, 0.05);
+    }
+
+    .eq-bar {
+      position: absolute;
+      inset: 0;
+      --level: 0%;
+      background: linear-gradient(
+        to top,
+        #39ff6a 0%, #39ff6a var(--level),
+        rgba(200, 255, 215, 0.14) var(--level), rgba(200, 255, 215, 0.14) 100%
+      );
+      mask-image: repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
+      -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
+      filter: drop-shadow(0 0 12px rgba(57, 255, 106, 0.6));
+    }
+
+    .eq-freq-label {
+      grid-row: 2;
+      text-align: center;
+      font-family: "Martian Mono", monospace;
+      font-size: 19px;
+      letter-spacing: 1px;
+      color: rgba(200, 255, 215, 0.85);
+    }
+
+    .eq-freq-label.eq-corner {
+      font-size: 16px;
+      color: rgba(200, 255, 215, 0.55);
+    }
+
+    .music-footer {
+      flex: 0 0 auto;
+      display: flex;
+      padding: 0 60px 40px;
+    }
 
     /* Obsidian-style live preview: every line renders as formatted markdown
        except the one the caret is currently on, which shows raw source —
@@ -1019,6 +1107,42 @@
           </div>
           <div class="note-stripe" aria-hidden="true">
             <span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </section>
+
+        <section class="view music-view" aria-label="Music">
+          <div class="eq-panel">
+            <div class="eq-scale eq-scale-left" aria-hidden="true">
+              <span>10</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>+</span><span class="eq-tick"></span><span>0</span><span class="eq-tick"></span><span>&minus;</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>10</span>
+            </div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar0"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar1"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar2"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar3"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar4"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar5"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar6"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar7"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar8"></div></div></div>
+            <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar9"></div></div></div>
+            <div class="eq-scale eq-scale-right" aria-hidden="true">
+              <span>10</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>5</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>0</span>
+            </div>
+            <span class="eq-freq-label eq-corner">[Fq.]</span>
+            <span class="eq-freq-label">31</span>
+            <span class="eq-freq-label">62</span>
+            <span class="eq-freq-label">125</span>
+            <span class="eq-freq-label">250</span>
+            <span class="eq-freq-label">500</span>
+            <span class="eq-freq-label">1K</span>
+            <span class="eq-freq-label">2K</span>
+            <span class="eq-freq-label">4K</span>
+            <span class="eq-freq-label">8K</span>
+            <span class="eq-freq-label">16K</span>
+            <span class="eq-freq-label eq-corner">[Hz]</span>
+          </div>
+          <div class="music-footer">
+            <button class="note-footer-btn" id="musicBackBtn" type="button">GO BACK</button>
           </div>
         </section>
       </div>
@@ -1755,21 +1879,59 @@
       notesDock.querySelectorAll('.note-tab').forEach((tab) => {
         tab.classList.toggle('active', tab.dataset.note === id);
       });
-      viewsTrack.classList.add('show-notes');
+      viewsTrack.dataset.page = 'notes';
     }
 
     function showChecklist() {
       finalizeBodyEditing();
-      viewsTrack.classList.remove('show-notes');
+      viewsTrack.dataset.page = 'checklist';
+      notesDock.querySelectorAll('.note-tab').forEach((tab) => tab.classList.remove('active'));
+      activeNoteId = null;
+    }
+
+    function showMusic() {
+      finalizeBodyEditing();
+      viewsTrack.dataset.page = 'music';
       notesDock.querySelectorAll('.note-tab').forEach((tab) => tab.classList.remove('active'));
       activeNoteId = null;
     }
 
     document.getElementById('noteBackBtn').addEventListener('click', showChecklist);
+    document.getElementById('noteMusicBtn').addEventListener('click', showMusic);
+    document.getElementById('musicBackBtn').addEventListener('click', showChecklist);
 
-    // Placeholder: the music screen doesn't exist yet, it's coming in a
-    // future design pass.
-    document.getElementById('noteMusicBtn').addEventListener('click', () => {});
+    // Live 10-band spectrum, from the local bridge's WASAPI loopback capture
+    // of the system's actual audio output (bridge/spectrum.py) — reacts to
+    // anything playing, a local file or a Chrome tab alike, with no per-app
+    // wiring needed. Smoothed here (not via rAF) since each incoming SSE
+    // frame already arrives ~30/sec and drives its own repaint.
+    const EQ_BAR_COUNT = 10;
+    const EQ_SMOOTHING = 0.35;
+    const eqBars = Array.from({ length: EQ_BAR_COUNT }, (_, i) => document.getElementById(`eqBar${i}`));
+    const eqLevels = new Array(EQ_BAR_COUNT).fill(0);
+
+    function setEqLevels(target) {
+      for (let i = 0; i < EQ_BAR_COUNT; i++) {
+        const level = target[i] ?? 0;
+        eqLevels[i] += (level - eqLevels[i]) * EQ_SMOOTHING;
+        eqBars[i]?.style.setProperty('--level', (eqLevels[i] * 100).toFixed(1) + '%');
+      }
+    }
+
+    function connectSpectrumBridge() {
+      const source = new EventSource('http://127.0.0.1:17888/events');
+      source.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.type === 'spectrum' && Array.isArray(payload.bands)) {
+            setEqLevels(payload.bands);
+          }
+        } catch {
+          // Ignore malformed bridge frames.
+        }
+      };
+    }
+    connectSpectrumBridge();
 
     // Click is bound to the whole padded wrap, not just the slim visible
     // tab button — the wrap is the real hit target (see .notes-dock's
