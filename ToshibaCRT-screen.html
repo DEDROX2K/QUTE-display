@@ -691,18 +691,17 @@
     .note-card {
       flex: 1 1 auto;
       min-height: 0;
-      margin: 24px 24px 0;
+      margin: 46px 46px 0;
       background: #000;
       border-radius: 48px;
-      border: 5px solid var(--metro-gold);
+      border: 22px solid var(--metro-gold);
       box-shadow:
-        0 0 0 8px var(--metro-ring),
-        0 0 0 11px var(--metro-gold),
-        0 0 0 18px var(--metro-ring),
-        0 0 0 21px var(--metro-gold);
+        0 0 0 14px var(--metro-ring),
+        0 0 0 30px var(--metro-gold);
+      position: relative;
       display: flex;
       flex-direction: column;
-      padding: 56px 64px 40px;
+      padding: 56px 64px 10px;
     }
 
     .note-page {
@@ -765,12 +764,19 @@
       pointer-events: none;
     }
 
+    /* Sits on the card's own border rather than in a separate strip above
+       it: a negative bottom margin (matching the border's thickness) pulls
+       the row down out of the padding box so it straddles the gold border
+       itself, with the card left un-clipped (no overflow:hidden) so it
+       isn't cut off. */
     .note-footer {
       flex: 0 0 auto;
       display: flex;
       align-items: center;
       gap: 26px;
-      padding-top: 32px;
+      margin: 24px 0 -22px;
+      position: relative;
+      z-index: 1;
     }
 
     .note-footer-btn {
@@ -799,9 +805,8 @@
 
     .note-footer-divider {
       flex: 1 1 auto;
-      height: 12px;
-      border-top: 4px solid var(--metro-gold);
-      border-bottom: 4px solid var(--metro-gold);
+      height: 22px;
+      background: var(--metro-gold);
     }
 
     .note-stripe {
