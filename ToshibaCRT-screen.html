@@ -16,6 +16,19 @@
       src: url("./Fonts/Alpenkreuzer.ttf") format("truetype");
     }
 
+    /* Metro notes screen: rounded geometric sans for the title/body text,
+       a blocky pixel face for the footer buttons. */
+    @font-face {
+      font-family: "Google Sans";
+      src: url("./Fonts/GoogleSans-VariableFont_GRAD,opsz,wght.ttf") format("truetype");
+      font-weight: 100 900;
+    }
+    @font-face {
+      font-family: "PP Neue Bit";
+      src: url("./Fonts/ppneuebit-bold.otf") format("opentype");
+      font-weight: 700;
+    }
+
     :root {
       /* Calibrated against the physical Toshiba C-690B's visible screen area */
       --box-top: 40px;
@@ -169,7 +182,7 @@
        glitch in unison). */
     @keyframes glitchJitter {
       0%, 100% { transform: translate(0, 0) skewX(0deg); }
-      2% { transform: translate(-10px, 4px) skewX(8deg); }
+      /* 2% { transform: translate(-10px, 4px) skewX(8deg); }
       4% { transform: translate(8px, -6px) skewX(-7deg); }
       6% { transform: translate(-6px, 3px) skewX(5deg); }
       8%, 44% { transform: translate(0, 0) skewX(0deg); }
@@ -178,27 +191,27 @@
       50%, 73% { transform: translate(0, 0) skewX(0deg); }
       75% { transform: translate(-7px, -3px) skewX(6deg); }
       77% { transform: translate(9px, 4px) skewX(-5deg); }
-      79% { transform: translate(0, 0) skewX(0deg); }
+      79% { transform: translate(0, 0) skewX(0deg); } */
     }
     @keyframes glitchShiftA {
       0%, 100% { opacity: 0; transform: translate(0, 0); }
-      2% { opacity: 0.9; transform: translate(-14px, -5px); }
+      /* 2% { opacity: 0.9; transform: translate(-14px, -5px); } */
       4% { opacity: 0.9; transform: translate(9px, 3px); }
       6%, 44% { opacity: 0; transform: translate(0, 0); }
-      46% { opacity: 0.9; transform: translate(13px, -4px); }
+      /* 46% { opacity: 0.9; transform: translate(13px, -4px); } */
       49%, 73% { opacity: 0; transform: translate(0, 0); }
-      75% { opacity: 0.9; transform: translate(-10px, 4px); }
+      /* 75% { opacity: 0.9; transform: translate(-10px, 4px); } */
       78%, 100% { opacity: 0; transform: translate(0, 0); }
     }
     @keyframes glitchShiftB {
       0%, 100% { opacity: 0; transform: translate(0, 0); }
-      3% { opacity: 0.9; transform: translate(12px, 5px); }
+      /* 3% { opacity: 0.9; transform: translate(12px, 5px); }
       5% { opacity: 0.9; transform: translate(-8px, -3px); }
       7%, 45% { opacity: 0; transform: translate(0, 0); }
       47% { opacity: 0.9; transform: translate(-11px, 4px); }
       50%, 74% { opacity: 0; transform: translate(0, 0); }
       76% { opacity: 0.9; transform: translate(10px, -5px); }
-      79%, 100% { opacity: 0; transform: translate(0, 0); }
+      79%, 100% { opacity: 0; transform: translate(0, 0); } */
     }
 
     .views-viewport {
@@ -241,12 +254,12 @@
       position: relative;
       font-family: "Alpenkreuzer", "Orbitron", sans-serif;
       font-weight: 900;
-      font-size: 76px;
+      font-size: 50px;
       letter-spacing: 10px;
       color: var(--cyan);
       text-shadow: 0 0 2px var(--cyan);
       margin: 0;
-      animation: glitchJitter 2.1s infinite;
+      animation: glitchJitter 4.1s infinite;
     }
 
     #title::before,
@@ -324,10 +337,10 @@
 
     .status-badge {
       flex: 0 0 auto;
-      width: 160px;
+      width: 550px;
       height: 108px;
-      border: 3px solid var(--cyan);
-      background: #ff0000;
+      border-left: 30px solid #ff0000;
+      background: #00b3ff;
       overflow: hidden;
       cursor: var(--square-cursor);
       transition: transform 0.1s ease, box-shadow 0.2s ease;
@@ -576,7 +589,7 @@
     font-size: 13px;
     letter-spacing: 2px;
     /* color: var(--cyan); */
-    background: #e1ff00;
+    background: #ffda00;
     /* border: 3px solid var(--cyan); */
     border-right: none;
     padding: 10px 8px;
@@ -659,35 +672,42 @@
       filter: blur(10px);
     }
 
-    /* The notes view itself now fills the whole second "page" of the
-       sliding track, so the card is a full panel rather than a drawer. */
+    /* Metro notes screen: a black card in a concentric gold frame (the
+       frame is one border plus two box-shadow rings, so the rounded
+       corners stay crisp without extra wrapper elements), a plain
+       rounded-sans title/body, and a footer bar with Go Back / Music. A
+       five-block colour stripe sits flush under the card at the very
+       bottom of the screen. */
+    :root {
+      --metro-gold: #ffc72c;
+      --metro-ring: #000;
+    }
+
     .notes-view {
-      padding-left: 0;
+      display: flex;
+      flex-direction: column;
     }
 
-.note-card {
-    width: 100%;
-    height: 100%;
-    background-color: #004eff;
-    background-image: linear-gradient(#1eff00 -2px, #000000 4px), linear-gradient(91deg, #66ff00 73px, #00000080 83px);
-    background-size: 48px 48px;
-    border-top: 10px solid #9dff33;
-    border-bottom: 10px solid #9dff33;
-    /* clip-path: polygon(28px 0, 100% 0, 100% 100%, 0 100%, 0 28px); */
-    display: flex;
-    flex-direction: column;
-    padding: 2px 50px;
-    animation: cardBorderGlow 3s cubic-bezier(0, -1.17, 0.83, 3.36) infinite;
-}
-    @keyframes cardBorderGlow {
-      0%, 100% { box-shadow: 0 0 50px rgba(255, 43, 214, 0.35), inset 0 0 80px rgba(0, 255, 242, 0.06); }
-      50% { box-shadow: 0 0 70px rgba(0, 255, 242, 0.4), inset 0 0 90px rgba(255, 43, 214, 0.1); }
+    .note-card {
+      flex: 1 1 auto;
+      min-height: 0;
+      margin: 24px 24px 0;
+      background: #000;
+      border-radius: 48px;
+      border: 5px solid var(--metro-gold);
+      box-shadow:
+        0 0 0 8px var(--metro-ring),
+        0 0 0 11px var(--metro-gold),
+        0 0 0 18px var(--metro-ring),
+        0 0 0 21px var(--metro-gold);
+      display: flex;
+      flex-direction: column;
+      padding: 56px 64px 40px;
     }
 
-    /* The page: title + body, in the same Alpenkreuzer title font as the
-       original CRT app's book view, over a HUD grid background. */
     .note-page {
       flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -695,7 +715,7 @@
 
     .note-page::-webkit-scrollbar { width: 14px; }
     .note-page::-webkit-scrollbar-track { background: #000; }
-    .note-page::-webkit-scrollbar-thumb { background: var(--cyan); border: 2px solid #000; }
+    .note-page::-webkit-scrollbar-thumb { background: var(--metro-gold); border: 2px solid #000; }
 
     .note-title,
     .note-body {
@@ -707,15 +727,15 @@
     }
 
     .note-title {
-      margin: 0 0 24px;
-      font-family: "Alpenkreuzer", "Orbitron", sans-serif;
-      font-size: 100px;
-      font-weight: 400;
-      line-height: 0.95;
-      letter-spacing: 0.02em;
-      text-align: center;
-      color: var(--pink);
-      text-shadow: 0 0 10px var(--pink);
+      margin: 0 0 28px;
+      font-family: "Google Sans", "Chakra Petch", sans-serif;
+      font-size: 60px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: 0;
+      text-align: left;
+      color: #fff;
+      text-shadow: none;
     }
 
     .note-title:empty::before {
@@ -723,16 +743,16 @@
       color: var(--text-dim);
     }
 
-.note-body {
-    flex: 1 1 auto;
-    position: relative;
-    color: white;
-    font-family: "Martian Mono", monospace;
-    /* font-weight: 700; */
-    font-size: 41px;
-    line-height: 1;
-    white-space: normal;
-}
+    .note-body {
+      flex: 1 1 auto;
+      position: relative;
+      color: #fff;
+      font-family: "Google Sans", "Chakra Petch", sans-serif;
+      font-weight: 400;
+      font-size: 36px;
+      line-height: 1.4;
+      white-space: normal;
+    }
 
     /* Placeholder is an overlay (not a child ::before-on-:empty) because the
        field always contains at least one .md-line div, even when blank. */
@@ -744,6 +764,57 @@
       color: var(--text-dim);
       pointer-events: none;
     }
+
+    .note-footer {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      padding-top: 32px;
+    }
+
+    .note-footer-btn {
+      flex: 0 0 auto;
+      background: none;
+      border: none;
+      margin: 0;
+      padding: 10px 2px;
+      font-family: "PP Neue Bit", "Orbitron", sans-serif;
+      font-weight: 700;
+      font-size: 32px;
+      letter-spacing: 2px;
+      color: #fff;
+      cursor: var(--square-cursor);
+      white-space: nowrap;
+    }
+
+    .note-footer-btn::before,
+    .note-footer-btn::after {
+      content: "\2733";
+      margin: 0 12px;
+      color: inherit;
+    }
+
+    .note-footer-btn:active { transform: scale(0.94); }
+
+    .note-footer-divider {
+      flex: 1 1 auto;
+      height: 12px;
+      border-top: 4px solid var(--metro-gold);
+      border-bottom: 4px solid var(--metro-gold);
+    }
+
+    .note-stripe {
+      flex: 0 0 18px;
+      display: flex;
+      margin-top: 18px;
+    }
+    .note-stripe span { flex: 1 1 0; }
+    .note-stripe span:nth-child(1) { background: #1f6f54; }
+    .note-stripe span:nth-child(2) { background: #8886d6; }
+    .note-stripe span:nth-child(3) { background: #f5b8ef; }
+    .note-stripe span:nth-child(4) { background: #f2924b; }
+    .note-stripe span:nth-child(5) { background: #e3402b; }
 
     /* Obsidian-style live preview: every line renders as formatted markdown
        except the one the caret is currently on, which shows raw source —
@@ -901,10 +972,10 @@
               </div>
               <div class="status-badge" id="themeBadge" title="Tap to switch skin">
                 <model-viewer
-                  src="./threeD/Tintanic.glb"
+                  src="./threeD/me.glb"
                   alt="Rotating status emblem — tap to switch skin"
                   auto-rotate
-                  rotation-per-second="36deg"
+                  rotation-per-second="130deg"
                   disable-pan
                   disable-zoom
                   disable-tap
@@ -914,8 +985,8 @@
                   exposure="0"
                   lighting-intensity="0"
                   environment-image="neutral"
-                  camera-orbit="30deg 18deg auto"
-                  field-of-view="28deg">
+                  camera-orbit="20deg 90deg auto"
+                  field-of-view="181deg">
                 </model-viewer>
               </div>
             </div>
@@ -935,6 +1006,14 @@
               <h2 class="note-title" id="noteTitleField" contenteditable="true" spellcheck="false" data-placeholder="TITLE" role="textbox" aria-label="Note title"></h2>
               <div class="note-body" id="noteBodyField" contenteditable="true" spellcheck="false" data-placeholder="Start writing... (markdown supported)" role="textbox" aria-label="Note body"></div>
             </div>
+            <div class="note-footer">
+              <button class="note-footer-btn" id="noteBackBtn" type="button">GO BACK</button>
+              <div class="note-footer-divider"></div>
+              <button class="note-footer-btn" id="noteMusicBtn" type="button">MUSIC</button>
+            </div>
+          </div>
+          <div class="note-stripe" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
           </div>
         </section>
       </div>
@@ -1681,6 +1760,12 @@
       activeNoteId = null;
     }
 
+    document.getElementById('noteBackBtn').addEventListener('click', showChecklist);
+
+    // Placeholder: the music screen doesn't exist yet, it's coming in a
+    // future design pass.
+    document.getElementById('noteMusicBtn').addEventListener('click', () => {});
+
     // Click is bound to the whole padded wrap, not just the slim visible
     // tab button — the wrap is the real hit target (see .notes-dock's
     // padding), so the click area always matches the hover/magnify area.
@@ -1804,7 +1889,7 @@
     }
 
     function formatDateLine(now) {
-      return `${WEEKDAYS[now.getDay()]} ${now.getFullYear()}`;
+      return `${WEEKDAYS[now.getDay()]} `;
     }
 
     function setTitleText(text) {
