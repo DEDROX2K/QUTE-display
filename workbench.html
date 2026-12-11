@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Workbench</title>
+<style>
+  @font-face {
+    font-family: "Obel Mono";
+    src: url("./Fonts/ObelMono-wght.ttf") format("truetype");
+    font-weight: 100 900;
+  }
+
+  :root {
+    color-scheme: dark;
+    --box-top: 27px;
+    --box-left: 30px;
+    --box-width: 1160px;
+    --box-height: 950px;
+    --pad: 36px 26px 36px 76px;
+    --sheet: #000000;
+    --ink: #ffffff;
+    --ink-2: #c5c5c5;
+    --ink-3: #888888;
+    --line: #555555;
+    --line-2: #222222;
+    --hover: #101010;
+    --sel: #333333;
+    --blank: #ffffff;
+    --pop: #080808;
+    --shadow: 0 18px 40px rgba(0,0,0,.7), 0 2px 6px rgba(0,0,0,.5);
+    --accent: #f2f2f2;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  html, body { height: 100%; margin: 0; }
+  body { background: #000; color: var(--ink); font-family: "Obel Mono", "Courier New", monospace; font-size: 16px; overflow: hidden; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  #screen {
+    position: fixed;
+    top: var(--box-top);
+    left: var(--box-left);
+    width: var(--box-width);
+    height: var(--box-height);
+    background: var(--sheet);
+    padding: var(--pad);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--ink);
+    animation: flicker 6s infinite;
+  }
+  @keyframes flicker {
+    0%, 100% { opacity: 1; }
+    47% { opacity: 1; }
+    50% { opacity: 0.975; }
+    52% { opacity: 1; }
+    88% { opacity: 0.985; }
+    90% { opacity: 1; }
+  }
+
+  .app {
+    flex: 1; height: auto; min-height: 0; overflow: auto;
+    border: 30px solid var(--frame-color, #b800ff); border-radius: 100px; padding: 20px 40px;
+    box-shadow: 0 0 22px color-mix(in srgb, var(--frame-color, #b800ff) 35%, transparent);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .sheet { min-height: 100%; padding: 0; }
+  .task-list { display: grid; gap: 7px; width: 100%; min-width: 720px; }
+  .task-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) 82px minmax(180px, 220px); gap: 5px; align-items: center; min-height: 74px; }
+  .task-delete {
+    width: 36px; height: 70px; padding: 0; border: 3px solid #bcbcbc; border-radius: 12px;
+    background: #050505; box-shadow: inset 0 0 0 2px #555; color: #fff;
+    font: 28px/1 "Obel Mono", monospace;
+  }
+  .task-delete:hover { border-color: #fff; color: #ff4141; }
+  .task-name {
+    width: 100%; height: 74px; min-width: 0; padding: 8px 20px; border: 4px solid #b7b7b7; border-radius: 14px;
+    background: var(--task-tint, #fff); color: #080808; font: 700 34px/1.1 "Obel Mono", monospace;
+    letter-spacing: -.035em; text-overflow: ellipsis;
+  }
+  .task-name:focus { outline: none; border-color: #fff; box-shadow: 0 0 0 2px #777; }
+  .task-name.is-done { text-decoration: line-through; text-decoration-thickness: 3px; }
+  .priority-button {
+    display: grid; place-items: center; width: 76px; height: 76px; padding: 6px; border: 0; border-radius: 50%;
+    background: var(--priority-color, #e4ed00); color: color-mix(in srgb, var(--priority-color, #e4ed00) 48%, #000);
+  }
+  .priority-button:hover { filter: brightness(1.12); transform: scale(1.04); }
+  .priority-button svg { width: 100%; height: 100%; }
+  .lbl.status-button {
+    width: 100%; height: 70px; min-height: 70px; padding: 0 10px; border: 5px solid color-mix(in srgb, var(--c, #fff) 70%, #000);
+    border-radius: 7px; background: var(--c, #fff); color: #050505;
+    font: 700 30px/1 "Obel Mono", monospace; text-overflow: ellipsis;
+  }
+  .lbl.status-button:hover { filter: brightness(1.08); }
+  .lbl.status-button.is-empty { border: 4px solid #aaa; background: #fff; }
+  .status-edit { text-align: center; outline: none; caret-color: #050505; }
+  .add-task {
+    display: inline-flex; align-items: center; gap: 14px; margin: 12px 0 0 47px; padding: 8px 18px;
+    border: 0; border-radius: 999px; background: #393939; color: #aaa;
+    font: 700 28px/1.2 "Obel Mono", monospace;
+  }
+  .add-task:hover { background: #555; color: #fff; }
+  .empty { color: #aaa; font-size: 22px; padding: 20px 47px; }
+  .pop {
+    position: fixed; z-index: 50; width: 252px; background: var(--pop); border-radius: 10px; box-shadow: var(--shadow);
+    max-height: calc(100vh - 20px); overflow: auto; padding: 16px 18px 10px;
+    transform-origin: 50% 0; animation: popIn .16s cubic-bezier(.2,.8,.2,1);
+  }
+  .pop::before { content: ""; position: absolute; top: -6px; left: var(--ax, 50%); width: 12px; height: 12px; background: var(--pop); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+  .pop.is-up { transform-origin: 50% 100%; }
+  .pop.is-up::before { top: auto; bottom: -6px; }
+  @keyframes popIn { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+  .pop__list { display: grid; gap: 8px; }
+  .chip { height: 40px; border: 0; border-radius: 3px; background: var(--c); color: #050505; font: 700 18px/1 "Obel Mono", monospace; transition: transform .1s, filter .1s; }
+  .chip:hover { filter: brightness(1.08); }
+  .chip:active { transform: scale(.98); }
+  .chip.is-on { box-shadow: 0 0 0 2px var(--pop), 0 0 0 4px var(--c); }
+  .chip--blank { background: #fff; }
+  .pop__foot { display: flex; justify-content: center; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .pop__btn { border: 0; background: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 7px; color: var(--ink); font-size: 16px; }
+  .pop__btn:hover { background: var(--hover); }
+  .edit-row { display: grid; grid-template-columns: 32px 1fr 28px; gap: 6px; align-items: center; }
+  .sw { width: 28px; height: 28px; border-radius: 6px; border: 0; background: var(--c); }
+  .edit-row input { height: 38px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; background: var(--sheet); color: var(--ink); min-width: 0; }
+  .x { border: 0; background: none; color: var(--ink-2); width: 28px; height: 28px; border-radius: 6px; font-size: 18px; }
+  .x:hover { background: var(--hover); color: #ff4141; }
+  .pop__new { border: 1px dashed var(--line); background: none; border-radius: 6px; height: 38px; color: var(--ink-2); }
+
+  /* ---------- item drawer ---------- */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 40; animation: fade .2s; }
+  @keyframes fade { from { opacity: 0; } }
+  .drawer {
+    position: fixed; z-index: 41; top: 14px; right: 14px; bottom: 14px;
+    width: min(440px, calc(100% - 28px)); background: #080808; border: 2px solid #777; border-radius: 16px; color: #fff;
+    display: flex; flex-direction: column; animation: slide .28s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+  .drawer__head { display: flex; align-items: flex-start; gap: 8px; padding: 20px 20px 12px; }
+  .drawer__name { flex: 1; border: 0; background: transparent; color: #fff; font: 700 24px/1.2 "Obel Mono", monospace; padding: 4px 6px; margin-left: -6px; min-width: 0; }
+  .drawer__name:hover { background: #181818; }
+  .drawer__meta { display: flex; gap: 8px; padding: 0 20px 16px; flex-wrap: wrap; }
+  .drawer__meta .lbl { width: auto; min-height: 36px; height: 36px; border-radius: 4px; padding: 0 12px; flex: none; font-size: 16px; }
+  .drawer__meta .lbl.is-empty { border: 1px dashed #777; color: #aaa; }
+  .drawer__body { flex: 1; padding: 0 20px; display: flex; flex-direction: column; min-height: 0; }
+  .drawer__body textarea { flex: 1; resize: none; border: 2px solid #666; border-radius: 10px; padding: 16px; background: #000; color: #fff; font: 18px/1.55 "Obel Mono", monospace; }
+  .drawer__foot { padding: 12px 20px 18px; font-size: 12px; color: #888; }
+
+  #screen .scrim { position: absolute; }
+  #screen .drawer { position: absolute; top: 14px; right: 14px; bottom: 14px; }
+  .scanlines {
+    position: absolute; inset: 0; pointer-events: none; z-index: 5;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,.04) 0, rgba(0,0,0,.04) 1px, transparent 1px, transparent 4px);
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="screen">
+<div class="app"><main class="sheet" id="sheet"></main></div>
+
+<div class="scanlines" aria-hidden="true"></div>
+</div>
+
+<script>
+/* =========================================================
+   Constants
+   ========================================================= */
+const LS = 'airpaste.workbench.screen.v1';
+const PALETTE = ['#fdab3d', '#e2445c', '#00c875', '#579bfc', '#a25ddc', '#ff642e', '#037f4c', '#66ccff', '#ff158a', '#784bd1', '#7f5347', '#333333'];
+const FRAME_DEFAULT_COLOR = '#b800ff';
+const PRIORITY_COLORS = ['#00ef20', '#e4ed00', '#ff2118'];
+const PRIORITY_LEVELS = ['Low', 'Medium', 'High'];
+const COLS = { status: 'Status' };
+const uid = () => Math.random().toString(36).slice(2, 10);
+const iso = () => new Date().toISOString();
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function seed() {
+  const it = () => ({ id: uid(), name: '', status: null, priorityColorIndex: 1, notes: '', createdAt: iso(), updatedAt: iso() });
+  return {
+    kind: 'airpaste-workbench', version: 3, labelDefaultsVersion: 1,
+    frameLabelId: null, frameColor: FRAME_DEFAULT_COLOR,
+    labels: { status: statusPresets() },
+    items: [it(), it(), it(), it(), it(), it(), it()],
+  };
+}
+function statusPresets() {
+  return [
+    { id: 'st_finish', name: 'Finish', color: PALETTE[0] },
+    { id: 'st_prog', name: 'Prog', color: PALETTE[1] },
+    { id: 'st_done', name: 'Done', color: PALETTE[2] },
+    { id: 'st_urgent', name: 'Urgent', color: PALETTE[3] },
+    { id: 'st_blocked', name: 'Blocked', color: PALETTE[4] },
+    { id: 'st_review', name: 'Review', color: PALETTE[5] },
+    { id: 'st_waiting', name: 'Waiting', color: PALETTE[6] },
+    { id: 'st_ideas', name: 'Ideas', color: PALETTE[7] },
+    { id: 'st_personal', name: 'Personal', color: PALETTE[8] },
+    { id: 'st_work', name: 'Work', color: PALETTE[9] },
+  ];
+}
+let migrated = false;
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS));
+    if (!saved || saved.kind !== 'airpaste-workbench') return null;
+    const items = Array.isArray(saved.items) ? saved.items : (saved.groups || []).flatMap((g) => g.items || []);
+    let status = Array.isArray(saved.labels?.status) ? saved.labels.status : [];
+    if (status.map((l) => l.id).join(',') === 'st_work,st_stuck,st_done') {
+      status = statusPresets();
+      migrated = true;
+      items.forEach((item) => {
+        if (item.status === 'st_work') item.status = 'st_prog';
+        else if (item.status === 'st_stuck') item.status = 'st_finish';
+      });
+    }
+    const starterNames = new Set([
+      '15 tickets for testing',
+      'Book a session > Calendarly',
+      'Pitch and the home page - hero section',
+      'Landing page copy',
+      'Waitlist email',
+    ]);
+    items.forEach((item) => {
+      if (starterNames.has(item.name)) {
+        item.name = '';
+        item.status = null;
+        migrated = true;
+      }
+      if (!Number.isInteger(item.priorityColorIndex) || item.priorityColorIndex < 0 || item.priorityColorIndex >= PRIORITY_COLORS.length) {
+        item.priorityColorIndex = 1;
+        migrated = true;
+      }
+    });
+    let orderedStatus = status;
+    if (saved.labelDefaultsVersion !== 1) {
+      const defaults = statusPresets();
+      const savedById = new Map(status.map((item) => [item.id, item]));
+      orderedStatus = [
+        ...defaults.map((item) => savedById.get(item.id) || item),
+        ...status.filter((item) => !defaults.some((preset) => preset.id === item.id)),
+      ];
+      migrated = true;
+    }
+    let frameLabelId = saved.frameLabelId || null;
+    let frameColor = saved.frameColor || FRAME_DEFAULT_COLOR;
+    const frameLabel = orderedStatus.find((item) => item.id === frameLabelId);
+    if (frameLabelId && !frameLabel) {
+      frameLabelId = null;
+      frameColor = FRAME_DEFAULT_COLOR;
+      migrated = true;
+    } else if (frameLabel) frameColor = frameLabel.color;
+    return { kind: 'airpaste-workbench', version: 3, labelDefaultsVersion: 1, frameLabelId, frameColor, labels: { status: orderedStatus }, items };
+  } catch {
+    return null;
+  }
+}
+
+let S = load() || seed();
+let pop = null;          // { col, itemId, edit }
+let drawerId = null;
+let saveT = 0;
+
+const sheet = document.getElementById('sheet');
+
+/* =========================================================
+   Helpers
+   ========================================================= */
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try {
+      localStorage.setItem(LS, JSON.stringify(S));
+    } catch (error) {
+      console.error('Unable to save workbench', error);
+    }
+  }, 400);
+}
+function findItem(id) { return { i: S.items.find((item) => item.id === id) }; }
+function label(col, id) { return S.labels[col].find((l) => l.id === id) || null; }
+function touch(i) { i.updatedAt = iso(); }
+function applyFrameColor() {
+  const selected = label('status', S.frameLabelId);
+  document.querySelector('.app').style.setProperty('--frame-color', selected?.color || S.frameColor || FRAME_DEFAULT_COLOR);
+}
+
+/* =========================================================
+   Render
+   ========================================================= */
+const ICON_UP = '<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M11 31 32 10l21 21M11 54l21-21 21 21" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function lblBtn(col, i) {
+  const l = label(col, i[col]);
+  const open = pop && pop.itemId === i.id && pop.col === col;
+  const done = l && /done/i.test(l.name);
+  return `<button class="lbl status-button${l ? '' : ' is-empty'}${done ? ' is-done' : ''}${open ? ' is-open' : ''}" style="${l ? `--c:${l.color}` : ''}" data-act="pick" data-col="${col}" data-id="${i.id}" data-lid="${l ? l.id : ''}" aria-label="${COLS[col]}: ${esc(l ? l.name : 'none')}; double-click to edit" title="Double-click to edit label">${esc(l ? l.name : '')}</button>`;
+}
+
+function rowHtml(i) {
+  const currentLabel = label('status', i.status);
+  const done = currentLabel && /done/i.test(currentLabel.name);
+  const tint = currentLabel ? `color-mix(in srgb, ${currentLabel.color} 48%, white)` : '#ffffff';
+  const priorityIndex = Number.isInteger(i.priorityColorIndex) ? ((i.priorityColorIndex % PRIORITY_COLORS.length) + PRIORITY_COLORS.length) % PRIORITY_COLORS.length : 1;
+  const moveColor = PRIORITY_COLORS[priorityIndex];
+  return `<div class="task-row" data-id="${i.id}" style="--task-tint:${tint};--priority-color:${moveColor}">
+    <button class="task-delete" data-act="delete" data-id="${i.id}" aria-label="Delete ${esc(i.name || 'blank task')}">×</button>
+    <input class="task-name${done ? ' is-done' : ''}" data-field="name" data-id="${i.id}" value="${esc(i.name)}" aria-label="Task name; double-click or press Control+Enter to edit notes" title="Double-click or press Control+Enter to edit notes">
+    <button class="priority-button" data-act="priority" data-id="${i.id}" aria-label="Priority: ${PRIORITY_LEVELS[priorityIndex]}; tap to cycle color" title="Priority: ${PRIORITY_LEVELS[priorityIndex]}">${ICON_UP}</button>
+    ${lblBtn('status', i)}
+  </div>`;
+}
+
+function render(focus) {
+  const scrollTop = sheet.parentElement.scrollTop;
+  applyFrameColor();
+  sheet.innerHTML = `
+    ${S.items.length ? `<div class="task-list">${S.items.map(rowHtml).join('')}</div>` : '<div class="empty">Add a task to get started.</div>'}
+    <button class="add-task" data-act="addtask" aria-label="Add task">Add <span aria-hidden="true">+</span></button>
+  `;
+  sheet.parentElement.scrollTop = scrollTop;
+  if (focus) { const el = sheet.querySelector(focus); if (el) el.focus(); }
+}
+
+function editPill(button) {
+  closePop();
+  const { i } = findItem(button.dataset.id);
+  if (!i) return;
+  const current = label('status', i.status);
+  const editor = document.createElement('input');
+  editor.className = `lbl status-button status-edit${current && /done/i.test(current.name) ? ' is-done' : ''}`;
+  editor.dataset.field = 'pill';
+  editor.dataset.id = i.id;
+  editor.dataset.lid = current ? current.id : '';
+  editor.value = current ? current.name : '';
+  editor.style.setProperty('--c', current ? current.color : '#ff2118');
+  editor.setAttribute('aria-label', 'Edit label text');
+  button.replaceWith(editor);
+  editor.focus();
+  editor.select();
+}
+
+function finishPillEdit(editor, cancel = false) {
+  if (!editor.isConnected) return;
+  if (cancel) { render(); return; }
+  const { i } = findItem(editor.dataset.id);
+  if (!i) { render(); return; }
+  const value = editor.value.trim();
+  const current = editor.dataset.lid && S.labels.status.find((l) => l.id === editor.dataset.lid);
+  if (!value) {
+    if (current) i.status = null;
+  } else if (current) {
+    current.name = value;
+  } else {
+    const next = { id: 'l_' + uid(), name: value, color: '#ff2118' };
+    S.labels.status.push(next);
+    i.status = next.id;
+  }
+  touch(i);
+  save();
+  render();
+}
+
+/* =========================================================
+   Label picker
+   ========================================================= */
+function closePop() { document.querySelector('.pop')?.remove(); const was = pop; pop = null; if (was) document.querySelectorAll('.lbl.is-open').forEach((e) => e.classList.remove('is-open')); }
+
+function openPop(col, itemId, anchor, edit = false) {
+  document.querySelector('.pop')?.remove();
+  pop = { col, itemId, edit, anchor };
+  document.querySelectorAll('.lbl.is-open').forEach((e) => e.classList.remove('is-open'));
+  anchor.classList.add('is-open');
+  const { i } = findItem(itemId);
+  const el = document.createElement('div');
+  el.className = 'pop';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', `${COLS[col]} labels`);
+  const ls = S.labels[col];
+  el.innerHTML = edit ? `
+    <div class="pop__list">
+      ${ls.map((l) => `<div class="edit-row"><button class="sw" style="--c:${l.color}" data-act="lcolor" data-lid="${l.id}" aria-label="Change colour"></button><input value="${esc(l.name)}" data-field="lname" data-lid="${l.id}" aria-label="Label name"><button class="x" data-act="ldel" data-lid="${l.id}" aria-label="Delete label">×</button></div>`).join('')}
+      <button class="pop__new" data-act="lnew">+ New label</button>
+    </div>
+    <div class="pop__foot"><button class="pop__btn" data-act="ldone">Apply</button></div>` : `
+    <div class="pop__list">
+      ${ls.map((l) => `<button class="chip${i && i[col] === l.id ? ' is-on' : ''}" style="--c:${l.color}" data-act="set" data-lid="${l.id}">${esc(l.name)}</button>`).join('')}
+      <button class="chip chip--blank${i && !i[col] ? ' is-on' : ''}" style="--c:var(--blank)" data-act="set" data-lid="" aria-label="No label"></button>
+    </div>
+    <div class="pop__foot"><button class="pop__btn" data-act="ledit"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M11.5 3.5l3 3L6 15H3v-3l8.5-8.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Edit labels</button></div>`;
+  document.body.appendChild(el);
+  place(el, anchor);
+  (el.querySelector(edit ? 'input' : '.chip.is-on') || el.querySelector('button'))?.focus({ preventScroll: true });
+}
+
+function place(el, anchor) {
+  const r = anchor.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let x = r.left + r.width / 2 - w / 2;
+  x = Math.max(10, Math.min(innerWidth - w - 10, x));
+  let y = r.bottom + 10, up = false;
+  if (y + h > innerHeight - 10 && r.top - h - 10 > 10) { y = r.top - h - 10; up = true; }
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  el.style.setProperty('--ax', (r.left + r.width / 2 - x) + 'px');
+  el.classList.toggle('is-up', up);
+}
+
+/* =========================================================
+   Drawer
+   ========================================================= */
+function openDrawer(id) {
+  closeDrawer();
+  const { i } = findItem(id);
+  if (!i) return;
+  drawerId = id;
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer-wrap';
+  const c = new Date(i.createdAt), u = new Date(i.updatedAt);
+  wrap.innerHTML = `<div class="scrim" data-act="dclose"></div>
+    <aside class="drawer" role="dialog" aria-label="Task notes">
+      <div class="drawer__head"><input class="drawer__name" data-field="name" data-id="${i.id}" value="${esc(i.name)}" aria-label="Task name"><button class="x" data-act="dclose" aria-label="Close">✕</button></div>
+      <div class="drawer__meta">${lblBtn('status', i)}</div>
+      <div class="drawer__body"><textarea data-field="notes" data-id="${i.id}" placeholder="Notes, links, next steps">${esc(i.notes)}</textarea></div>
+      <div class="drawer__foot">Created ${c.toLocaleString()}<br>Last edited ${u.toLocaleString()}</div>
+    </aside>`;
+  document.getElementById('screen').appendChild(wrap);
+  wrap.querySelector('textarea').focus();
+}
+function closeDrawer() { document.querySelector('.drawer-wrap')?.remove(); drawerId = null; }
+function refreshDrawer() { if (drawerId) openDrawer(drawerId); }
+
+/* =========================================================
+   Actions
+   ========================================================= */
+function addTask() {
+  const item = { id: uid(), name: '', status: null, priorityColorIndex: 1, notes: '', createdAt: iso(), updatedAt: iso() };
+  S.items.push(item);
+  save();
+  render(`.task-name[data-id="${item.id}"]`);
+}
+
+function cyclePriority(id) {
+  const { i } = findItem(id);
+  if (!i) return;
+  const current = Number.isInteger(i.priorityColorIndex) && i.priorityColorIndex >= 0 && i.priorityColorIndex < PRIORITY_COLORS.length ? i.priorityColorIndex : 1;
+  i.priorityColorIndex = (current + 1) % PRIORITY_COLORS.length;
+  touch(i);
+  save();
+  const row = sheet.querySelector(`.task-row[data-id="${id}"]`);
+  const button = row?.querySelector('.priority-button');
+  if (row) row.style.setProperty('--priority-color', PRIORITY_COLORS[i.priorityColorIndex]);
+  button?.setAttribute('aria-label', `Priority: ${PRIORITY_LEVELS[i.priorityColorIndex]}; tap to cycle color`);
+  if (button) button.title = `Priority: ${PRIORITY_LEVELS[i.priorityColorIndex]}`;
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  if (pop && !e.target.closest('.pop') && !(t && t.dataset.act === 'pick')) closePop();
+  if (!t) return;
+  const { act, id } = t.dataset;
+  switch (act) {
+    case 'pick': {
+      if (pop && pop.itemId === id && pop.col === t.dataset.col) { closePop(); break; }
+      openPop(t.dataset.col, id, t); break;
+    }
+    case 'set': {
+      const { i } = findItem(pop.itemId);
+      if (i) {
+        i[pop.col] = t.dataset.lid || null;
+        const selected = label(pop.col, i[pop.col]);
+        S.frameLabelId = selected?.id || null;
+        S.frameColor = selected?.color || FRAME_DEFAULT_COLOR;
+        touch(i);
+        save();
+      }
+      closePop(); render(); refreshDrawer(); break;
+    }
+    case 'ledit': openPop(pop.col, pop.itemId, pop.anchor, true); break;
+    case 'ldone': closePop(); render(); refreshDrawer(); break;
+    case 'lnew': {
+      const ls = S.labels[pop.col];
+      ls.push({ id: 'l_' + uid(), name: 'New label', color: PALETTE[(ls.length * 5) % PALETTE.length] });
+      save(); openPop(pop.col, pop.itemId, pop.anchor, true);
+      const ins = document.querySelectorAll('.pop input'); ins[ins.length - 1]?.select(); break;
+    }
+    case 'lcolor': {
+      const l = S.labels[pop.col].find((x) => x.id === t.dataset.lid);
+      l.color = PALETTE[(PALETTE.indexOf(l.color) + 1) % PALETTE.length];
+      if (S.frameLabelId === l.id) S.frameColor = l.color;
+      applyFrameColor();
+      t.style.setProperty('--c', l.color); save(); break;
+    }
+    case 'ldel': {
+      const lid = t.dataset.lid;
+      S.labels[pop.col] = S.labels[pop.col].filter((x) => x.id !== lid);
+      if (S.frameLabelId === lid) { S.frameLabelId = null; S.frameColor = FRAME_DEFAULT_COLOR; applyFrameColor(); }
+      S.items.forEach((item) => { if (item[pop.col] === lid) { item[pop.col] = null; touch(item); } });
+      save(); openPop(pop.col, pop.itemId, pop.anchor, true); break;
+    }
+    case 'delete': S.items = S.items.filter((item) => item.id !== id); save(); render(); break;
+    case 'priority': cyclePriority(id); break;
+    case 'addtask': addTask(); break;
+    case 'dclose': closeDrawer(); render(); break;
+  }
+});
+
+document.addEventListener('dblclick', (e) => {
+  const pill = e.target.closest('.status-button[data-act="pick"]');
+  if (pill) { editPill(pill); return; }
+  const t = e.target.closest('.task-name[data-id]');
+  if (t) openDrawer(t.dataset.id);
+});
+
+document.addEventListener('input', (e) => {
+  const t = e.target, f = t.dataset.field;
+  if (!f) return;
+  if (f === 'name' || f === 'notes') {
+    const { i } = findItem(t.dataset.id); if (!i) return;
+    i[f] = t.value; touch(i); save();
+    if (f === 'name') document.querySelectorAll(`.task-name[data-id="${i.id}"]`).forEach((x) => { if (x !== t) x.value = t.value; });
+  }
+  else if (f === 'lname') { const l = S.labels[pop.col].find((x) => x.id === t.dataset.lid); l.name = t.value; save(); }
+});
+
+document.addEventListener('focusout', (e) => {
+  const t = e.target;
+  if (t.dataset.field === 'pill') finishPillEdit(t, t.dataset.cancel === 'true');
+});
+
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (t.dataset.field === 'pill' && e.key === 'Escape') {
+    e.preventDefault();
+    t.dataset.cancel = 'true';
+    t.blur();
+    return;
+  }
+  if (e.key === 'Escape') { if (pop) { const a = pop.anchor; closePop(); a?.focus(); } else if (drawerId) { closeDrawer(); render(); } return; }
+  if (t.dataset.field === 'pill' && e.key === 'Enter') { e.preventDefault(); t.blur(); return; }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && t.matches('.task-name')) {
+    e.preventDefault();
+    openDrawer(t.dataset.id);
+    return;
+  }
+  if (e.key !== 'Enter' || e.isComposing) return;
+  if (t.dataset.field === 'lname') { closePop(); render(); refreshDrawer(); }
+  else if (t.dataset.field === 'name') t.blur();
+});
+
+addEventListener('resize', () => { if (pop) place(document.querySelector('.pop'), pop.anchor); });
+document.querySelector('.app').addEventListener('scroll', () => { if (pop && pop.anchor.isConnected) place(document.querySelector('.pop'), pop.anchor); });
+
+if (migrated) save();
+render();
+</script>
+</body>
+</html>

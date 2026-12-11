@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Green Notepad (CRT crop test)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+    --box-top: 27px;
+    --box-left: -10px;
+    --box-width: 1240px;
+    --box-height: 930px;
+    --pad: 36px 26px 36px 76px;
+
+    --bg: #000500;
+
+    --green: #00ff41;
+      --green-muted: #1f4d29;
+      --text-dim: #3d6b45;
+
+      --square-cursor:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Crect x='4' y='4' width='28' height='28' fill='%23000' fill-opacity='0.5' stroke='%2300ff41' stroke-opacity='1' stroke-width='4'/%3E%3C/svg%3E")
+        3 3,
+        auto;
+      --text-cursor:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='64' viewBox='0 0 48 64'%3E%3Cpath d='M24 4 L31 14 H17 Z' fill='%2300ff41'/%3E%3Crect x='18' y='14' width='12' height='42' rx='2' fill='%2300ff41'/%3E%3Crect x='15' y='11' width='18' height='48' rx='3' fill='none' stroke='%23000' stroke-width='4'/%3E%3C/svg%3E")
+        24 10,
+        text;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: "Martian Mono", ui-monospace, monospace;
+      cursor: var(--square-cursor);
+    }
+
+    #screen {
+      position: fixed;
+      top: var(--box-top);
+      left: var(--box-left);
+      width: var(--box-width);
+      height: var(--box-height);
+      background: var(--bg);
+      padding: var(--pad);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: var(--green);
+    }
+
+    .topline {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 12px;
+    }
+
+    #clock {
+      font-size: 40px;
+      font-weight: 600;
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+    }
+
+    .columns {
+      flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    /* gap: 8px; */
+    border: 30px solid #b800ff;
+    border-radius: 100px;
+    padding: 20px 40px;
+    }
+
+    .col {
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .note-title,
+    .note-body,
+    .task-input,
+    .task-text {
+      outline: none;
+      border: none;
+      background: transparent;
+      color: var(--green);
+      caret-color: var(--green);
+      cursor: var(--text-cursor);
+      width: 100%;
+    }
+
+    .note-title {
+      font-size: 52px;
+      font-weight: 700;
+      line-height: 1.15;
+      flex-shrink: 0;
+      margin: 0;
+    }
+
+    .note-title:empty::before,
+    .note-body:empty::before,
+    .task-input:empty::before {
+      content: attr(data-placeholder);
+      color: var(--green-muted);
+      pointer-events: none;
+    }
+
+    .note-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      font-size: 36px;
+      font-weight: 400;
+      /* line-height: 1.4; */
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .checklist-head {
+      font-size: 52px;
+      font-weight: 700;
+      line-height: 1.15;
+      margin: 0;
+      flex-shrink: 0;
+    }
+
+    .task-input {
+      font-size: 36px;
+      font-weight: 600;
+      line-height: 1.3;
+      flex-shrink: 0;
+    }
+
+    #taskList {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .task-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: start;
+      gap: 16px;
+      font-size: 36px;
+      line-height: 1.3;
+    }
+
+    .task-row.done .task-text {
+      color: var(--text-dim);
+      text-decoration: line-through;
+      text-decoration-color: var(--green-muted);
+    }
+
+    .task-mark {
+      font-size: 36px;
+      font-weight: 700;
+      user-select: none;
+      padding-top: 2px;
+    }
+
+    .task-text {
+      font-size: inherit;
+      font-weight: 400;
+      min-width: 0;
+    }
+
+    .task-del {
+      font: inherit;
+      color: var(--green-muted);
+      background: none;
+      border: none;
+      padding: 0 4px;
+      cursor: var(--square-cursor);
+    }
+
+    .task-del:hover,
+    .task-del:focus-visible {
+      color: var(--green);
+    }
+
+    .scroll::-webkit-scrollbar { width: 14px; }
+    .scroll::-webkit-scrollbar-track { background: transparent; }
+    .scroll::-webkit-scrollbar-thumb {
+      background: var(--green-muted);
+    }
+
+    #emptyTasks {
+      font-size: 36px;
+      color: var(--green-muted);
+    }
+  </style>
+</head>
+<body>
+  <div id="screen">
+    <div class="columns">
+      <section class="col" aria-label="Notes">
+        <h1
+          class="note-title"
+          id="titleField"
+          contenteditable="true"
+          spellcheck="false"
+          data-placeholder="Title"
+          role="textbox"
+          aria-label="Note title"></h1>
+        <div
+          class="note-body scroll"
+          id="bodyField"
+          contenteditable="true"
+          spellcheck="false"
+          data-placeholder="Notes…"
+          role="textbox"
+          aria-label="Note body"></div>
+      </section>
+
+      <section class="col" aria-label="Checklist">
+        <h2 class="checklist-head">Tasks</h2>
+        <div
+          class="task-input"
+          id="taskInput"
+          contenteditable="true"
+          spellcheck="false"
+          data-placeholder="Add task, Enter…"
+          role="textbox"
+          aria-label="Add task"></div>
+        <div id="taskList" class="scroll" aria-label="Task list"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const NOTE_KEY = "qute-green-notepad-v1";
+    const TASK_KEY = "qute-green-checklist-v1";
+
+    const titleField = document.getElementById("titleField");
+    const bodyField = document.getElementById("bodyField");
+    const taskInput = document.getElementById("taskInput");
+    const taskList = document.getElementById("taskList");
+    const clockEl = document.getElementById("clock");
+
+    let noteSaveTimer = null;
+    let items = loadTasks();
+
+    function pastePlainText(e) {
+      e.preventDefault();
+      const text = (e.clipboardData || window.clipboardData).getData("text/plain");
+      document.execCommand("insertText", false, text);
+    }
+
+    function pasteSingleLine(e) {
+      e.preventDefault();
+      const text = (e.clipboardData || window.clipboardData).getData("text/plain").replace(/\r?\n/g, " ");
+      document.execCommand("insertText", false, text);
+    }
+
+    function loadNote() {
+      try {
+        const raw = localStorage.getItem(NOTE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        titleField.textContent = data.title || "";
+        bodyField.textContent = data.body || "";
+      } catch { /* ignore */ }
+    }
+
+    function persistNote() {
+      localStorage.setItem(
+        NOTE_KEY,
+        JSON.stringify({
+          title: titleField.textContent.trim(),
+          body: bodyField.textContent,
+          updatedAt: Date.now(),
+        })
+      );
+    }
+
+    function scheduleNoteSave() {
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = setTimeout(persistNote, 400);
+    }
+
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(TASK_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveTasks() {
+      try {
+        localStorage.setItem(TASK_KEY, JSON.stringify(items));
+      } catch { /* ignore */ }
+    }
+
+    function renderTasks() {
+      taskList.innerHTML = "";
+
+      if (items.length === 0) {
+        const empty = document.createElement("div");
+        empty.id = "emptyTasks";
+        empty.textContent = "—";
+        taskList.appendChild(empty);
+      }
+
+      for (const item of items) {
+        const row = document.createElement("div");
+        row.className = "task-row" + (item.done ? " done" : "");
+        row.dataset.id = item.id;
+
+        const mark = document.createElement("span");
+        mark.className = "task-mark";
+        mark.textContent = item.done ? "[x]" : "[ ]";
+        mark.setAttribute("role", "button");
+        mark.setAttribute("aria-label", item.done ? "Mark not done" : "Mark done");
+        mark.tabIndex = 0;
+
+        const text = document.createElement("div");
+        text.className = "task-text";
+        text.contentEditable = "true";
+        text.spellcheck = false;
+        text.textContent = item.text;
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "task-del";
+        del.textContent = "x";
+        del.setAttribute("aria-label", "Delete task");
+
+        mark.addEventListener("click", () => toggleTask(item.id));
+        mark.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleTask(item.id);
+          }
+        });
+        del.addEventListener("click", () => removeTask(item.id));
+
+        text.addEventListener("input", () => {
+          item.text = text.textContent;
+          saveTasks();
+        });
+        text.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            text.blur();
+          }
+        });
+        text.addEventListener("blur", () => {
+          const trimmed = text.textContent.trim();
+          if (!trimmed) {
+            removeTask(item.id);
+            return;
+          }
+          item.text = trimmed;
+          saveTasks();
+        });
+        text.addEventListener("paste", pasteSingleLine);
+
+        row.appendChild(mark);
+        row.appendChild(text);
+        row.appendChild(del);
+        taskList.appendChild(row);
+      }
+    }
+
+    function addTask(text) {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      items.push({ id: Date.now() + Math.random(), text: trimmed, done: false });
+      saveTasks();
+      renderTasks();
+      taskList.scrollTop = taskList.scrollHeight;
+    }
+
+    function toggleTask(id) {
+      const item = items.find((i) => i.id === id);
+      if (item) item.done = !item.done;
+      saveTasks();
+      renderTasks();
+    }
+
+    function removeTask(id) {
+      items = items.filter((i) => i.id !== id);
+      saveTasks();
+      renderTasks();
+    }
+
+    function updateClock() {
+      clockEl.textContent = new Date().toLocaleTimeString(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+    }
+
+    // Left to the browser's native handling, Enter in a contenteditable
+    // can insert a <div>/<p> wrapper instead of a plain line break — and
+    // which one happens is inconsistent (varies by caret position and
+    // engine), which is what caused the "sometimes too much gap" bug.
+    // Inserting a literal "\n" text node instead is deterministic every
+    // time, and white-space: pre-wrap renders it as one normal line break.
+    function insertNewlineAtCaret() {
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const node = document.createTextNode("\n");
+      range.insertNode(node);
+      range.setStartAfter(node);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
+    bodyField.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        insertNewlineAtCaret();
+        scheduleNoteSave();
+      }
+    });
+
+    titleField.addEventListener("input", scheduleNoteSave);
+    bodyField.addEventListener("input", scheduleNoteSave);
+    titleField.addEventListener("paste", pastePlainText);
+    bodyField.addEventListener("paste", pastePlainText);
+
+    taskInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addTask(taskInput.textContent);
+        taskInput.textContent = "";
+      }
+    });
+    taskInput.addEventListener("paste", pasteSingleLine);
+
+    loadNote();
+    renderTasks();
+    updateClock();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>

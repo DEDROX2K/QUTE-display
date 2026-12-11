@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Notepad</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;500;600;700&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Same crop as the original CRT screen */
+      --box-top: 27px;
+      --box-left: 30px;
+      --box-width: 1160px;
+      --box-height: 950px;
+      --pad: 36px 26px 36px 76px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    body { font-family: "Spectral", Georgia, serif; }
+
+    #screen {
+      position: fixed;
+      top: var(--box-top);
+      left: var(--box-left);
+      width: var(--box-width);
+      height: var(--box-height);
+      background: var(--bg);
+      padding: var(--pad);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: var(--body-color);
+      transition: background 0.3s ease, color 0.3s ease;
+      animation: flicker 6s infinite;
+    }
+
+    @keyframes flicker {
+      0%, 100% { opacity: 1; }
+      47% { opacity: 1; }
+      50% { opacity: 0.975; }
+      52% { opacity: 1; }
+      88% { opacity: 0.985; }
+      90% { opacity: 1; }
+    }
+
+    .topline {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--ink);
+      position: relative;
+      z-index: 3;
+    }
+
+    .topline-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .theme-btn {
+      flex-shrink: 0;
+      margin: 0;
+      padding: 10px 16px;
+      border: 5px solid var(--muted);
+      /* .topline's own background is var(--ink) — without this, the
+         button's ink-colored text was invisible against it (ink-on-ink). */
+      background: var(--bg);
+      font-family: "Martian Mono", monospace;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.18em;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .theme-btn:active { transform: scale(0.94); }
+    /* Active invert toggle gets the same "lit" look as an active tab */
+    .theme-btn.invert-btn.active {
+      background: var(--muted);
+      color: var(--bg);
+    }
+
+    #clock {
+      flex-shrink: 0;
+      font-family: "Martian Mono", monospace;
+      font-size: 28px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .rule {
+      flex-shrink: 0;
+      height: 3px;
+      background: repeating-linear-gradient(
+        to right,
+        var(--muted) 0,
+        var(--muted) 14px,
+        transparent 14px,
+        transparent 24px
+      );
+      margin-bottom: 16px;
+      position: relative;
+      z-index: 3;
+    }
+
+    #editorHost {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* ---- CodeMirror, restyled to the amber look ---- */
+    .cm-editor {
+      flex: 1;
+      min-height: 0;
+      height: 100%;
+      background: transparent;
+      color: var(--body-color);
+      font-family: "Spectral", Georgia, serif;
+      font-size: 3rem;
+      line-height: 1.5;
+      outline: none;
+    }
+    .cm-editor.cm-focused { outline: none; }
+    .cm-editor .cm-scroller {
+      font-family: inherit;
+      line-height: inherit;
+      overflow-y: auto;
+    }
+    .cm-editor .cm-scroller::-webkit-scrollbar { width: 14px; }
+    .cm-editor .cm-scroller::-webkit-scrollbar-track { background: transparent; }
+    .cm-editor .cm-scroller::-webkit-scrollbar-thumb { background: var(--muted); }
+    .cm-editor .cm-content {
+      padding: 0;
+      caret-color: transparent;
+      text-shadow: 0 0 6px color-mix(in srgb, var(--ink) 30%, transparent);
+    }
+    .cm-editor .cm-line { padding: 0; }
+
+    /* Thick block caret, fixed white with difference blend so it shows on any theme */
+    .cm-editor .cm-cursor,
+    .cm-editor .cm-cursor-primary {
+      border-left: 6px solid #fff !important;
+      mix-blend-mode: difference;
+    }
+    .cm-editor .cm-selectionBackground {
+      background: color-mix(in srgb, var(--ink) 28%, transparent) !important;
+    }
+    .cm-editor .cm-placeholder { color: var(--muted); }
+
+    /* Live-preview styling */
+    .cm-editor .cm-h1, .cm-editor .cm-h2, .cm-editor .cm-h3 {
+      font-family: "Martian Mono", monospace;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: 0.03em;
+    }
+    .cm-editor .cm-h1 { font-size: 1.25em; }
+    .cm-editor .cm-h2 { font-size: 1.12em; }
+    .cm-editor .cm-h3 { font-size: 1.05em; }
+
+    .cm-editor .cm-bold { font-weight: 700; color: var(--ink); }
+    .cm-editor .cm-italic { font-style: italic; }
+    .cm-editor .cm-strike { text-decoration: line-through; }
+    .cm-editor .cm-code {
+      font-family: "Martian Mono", monospace;
+      font-size: 0.85em;
+      background: color-mix(in srgb, var(--ink) 12%, transparent);
+      border: 1px solid var(--muted);
+      padding: 0 4px;
+    }
+    .cm-editor .cm-bullet { color: var(--ink); font-weight: 700; }
+    .cm-editor .cm-ol { color: var(--ink); font-weight: 700; }
+    .cm-editor .cm-quote {
+      border-left: 4px solid var(--ink);
+      padding-left: 20px;
+      color: var(--muted);
+    }
+    .cm-editor .cm-task-done { opacity: 0.5; text-decoration: line-through; }
+    .cm-editor .cm-check {
+      cursor: pointer;
+      color: var(--ink);
+      font-family: "Martian Mono", monospace;
+      font-weight: 700;
+      user-select: none;
+    }
+
+    /* ---- Tabs (bottom, 6 notes) ---- */
+    .tabs {
+      flex-shrink: 0;
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      position: relative;
+      z-index: 3;
+    }
+    .tab {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 6px;
+      border: 3px solid var(--muted);
+      background: none;
+      color: var(--muted);
+      font-family: "Martian Mono", monospace;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .tab:hover { color: var(--ink); border-color: var(--ink); }
+    .tab.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+    }
+    /* The in-place rename input reuses .tab's own look (see startRenameTab) */
+    input.tab {
+      text-align: center;
+      outline: none;
+      caret-color: var(--ink);
+    }
+
+    footer {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 2px dashed var(--muted);
+      font-family: "Martian Mono", monospace;
+      font-size: 16px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      position: relative;
+      z-index: 3;
+    }
+    #saveStatus { transition: color 0.4s ease; }
+    #saveStatus.flash { color: var(--ink); }
+
+    /* ---- CRT overlays (all pointer-events: none) ---- */
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.16) 0px,
+        rgba(0, 0, 0, 0.16) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+    }
+
+    .scanbar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 140px;
+      top: -140px;
+      pointer-events: none;
+      z-index: 6;
+      background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        color-mix(in srgb, var(--ink) 10%, transparent) 50%,
+        transparent 100%
+      );
+      animation: scanDown 3s linear infinite;
+    }
+    @keyframes scanDown {
+      from { top: -140px; }
+      to { top: 100%; }
+    }
+
+    /* Shooting star: wrapper sets position + angle, streak travels along it */
+    .shooter-wrap {
+      position: absolute;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+      z-index: 1;
+      transform-origin: 0 0;
+    }
+    .streak {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 240px;
+      height: 2px;
+      border-radius: 2px;
+      background: linear-gradient(
+        to right,
+        transparent 0%,
+        color-mix(in srgb, var(--ink) 55%, transparent) 70%,
+        #fff 100%
+      );
+      box-shadow: 0 0 8px var(--ink);
+      opacity: 0;
+      animation: streak 1.3s ease-in forwards;
+    }
+    @keyframes streak {
+      0% { opacity: 0; transform: translateX(0); }
+      12% { opacity: 1; }
+      100% { opacity: 0; transform: translateX(var(--dist)); }
+    }
+
+    /* Lower-half color invert, toggled by #invertBtn. backdrop-filter
+       inverts whatever is actually painted behind it — background, text,
+       the live-preview colors, even the caret's own difference-blend — so
+       nothing in the DOM needs to be duplicated or restyled by hand. */
+    .invert-overlay {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      top: 50%;
+      pointer-events: none;
+      z-index: 7;
+      display: none;
+      backdrop-filter: invert(1);
+      -webkit-backdrop-filter: invert(1);
+    }
+    #screen.invert-active .invert-overlay { display: block; }
+  </style>
+</head>
+<body>
+  <div id="screen">
+    <div class="topline">
+      <div class="topline-left">
+        <button type="button" class="theme-btn" id="themeBtn" aria-label="Cycle color theme">AMBER</button>
+        <button type="button" class="theme-btn invert-btn" id="invertBtn" aria-label="Toggle lower-half color invert" aria-pressed="false">INVERT</button>
+      </div>
+      <div id="clock">00:00:00</div>
+    </div>
+    <div class="rule" aria-hidden="true"></div>
+
+    <div id="editorHost"></div>
+
+    <div class="tabs" id="tabs" role="tablist" aria-label="Notes"></div>
+
+    <footer>
+      <span id="wordCount">0 words</span>
+      <span id="saveStatus">&nbsp;</span>
+    </footer>
+
+    <!-- CRT overlays, sit above the text, never catch clicks -->
+    <div class="scanlines" aria-hidden="true"></div>
+    <div class="scanbar" aria-hidden="true"></div>
+    <div class="invert-overlay" id="invertOverlay" aria-hidden="true"></div>
+  </div>
+
+  <!-- Safety net: if AmberNotepad-editor.js never mounts an editor (missing
+       file, an engine too old for something it uses, etc.), show *why*
+       instead of leaving a silent black screen. -->
+  <script>
+    setTimeout(() => {
+      const host = document.getElementById("editorHost");
+      if (host && host.children.length === 0) {
+        host.innerHTML =
+          '<div style="color:#ffb300;font-family:monospace;font-size:22px;' +
+          'line-height:1.5;padding:10px;">Editor failed to load — check the ' +
+          'console, or that AmberNotepad-editor.js is next to this file.</div>';
+      }
+    }, 4000);
+  </script>
+
+  <!-- CodeMirror + the live-preview/theme/tabs/save logic, pre-bundled into
+       one dependency-free classic script — see cm-build/README.md to
+       rebuild. No ES modules, no CDN fetch at runtime: needed to survive
+       being opened directly as a file:// page (ES module imports are
+       blocked there) and to work with no internet once built. -->
+  <script src="AmberNotepad-editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,1500 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Music / Stereo (CRT crop)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    @font-face {
+      font-family: "VCR";
+      src: url("./Fonts/VCR.ttf") format("truetype");
+    }
+
+    :root {
+      /* Same crop as GreenNotepad-screen.html */
+      --box-top: 57px;
+    --box-left: -10px;
+    --box-width: 1230px;
+    --box-height: 880px;
+      --pad: 36px 26px 36px 76px;
+
+      --square-cursor:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Crect x='4' y='4' width='28' height='28' fill='%23000' fill-opacity='0.5' stroke='%237fe8ff' stroke-opacity='1' stroke-width='4'/%3E%3C/svg%3E")
+        3 3,
+        auto;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: "Martian Mono", ui-monospace, monospace;
+      cursor: var(--square-cursor);
+    }
+
+    #screen {
+      position: fixed;
+      top: var(--box-top);
+      left: var(--box-left);
+      width: var(--box-width);
+      height: var(--box-height);
+      padding: var(--pad);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ---- Music / stereo stage (extend visuals under this tree) ---- */
+    .music-view {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background-color: #020306;
+      background-size: cover;
+      background-position: center;
+      overflow: hidden;
+    }
+
+    .music-view::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 3, 6, 0.6);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .music-chrome {
+      position: absolute;
+      z-index: 6;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 356px;
+      padding: 8px 12px 0;
+    }
+
+    .theme-cycle-btn {
+      margin: 0;
+      padding: 6px 14px;
+      border: none;
+      font-family: "VCR", "Martian Mono", monospace;
+      font-size: 20px;
+      letter-spacing: 1px;
+      color: var(--theme-ui);
+      background: rgba(0, 0, 0, 0.35);
+      text-shadow: 0 0 10px color-mix(in srgb, var(--theme-ui) 70%, transparent);
+      cursor: var(--square-cursor);
+    }
+
+    .theme-cycle-btn:active { transform: scale(0.96); }
+
+    .music-status {
+      font-family: "VCR", "Martian Mono", monospace;
+      font-size: 18px;
+      letter-spacing: 1px;
+      color: var(--theme-ui-dim);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--theme-ui) 45%, transparent);
+      text-align: right;
+    }
+
+    .music-status[data-live="true"] {
+      color: var(--theme-ui);
+    }
+
+    #musicView {
+      --theme-ui: #7fe8ff;
+      --theme-ui-dim: rgba(127, 232, 255, 0.55);
+      --eq-spectrum: linear-gradient(
+        to top,
+        #b508ff 0%,
+        #ffffff 5%,
+        #1100ff 10%,
+        #00ff33 20%,
+        #ff0000 39%,
+        #a162ff 70%,
+        #800000 100%
+      );
+    }
+
+    .eq-panel {
+      position: relative;
+      z-index: 2;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: auto repeat(10, 1fr) auto;
+      grid-template-rows: 1fr auto;
+      column-gap: 6px;
+      row-gap: 18px;
+      padding: 12px 8px 8px;
+    }
+
+    .eq-scale {
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100%;
+      padding: 0 16px;
+      font-family: "VCR", "Martian Mono", monospace;
+      font-size: 28px;
+      color: var(--theme-ui);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--theme-ui) 70%, transparent);
+    }
+
+    .eq-tick {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.55;
+    }
+
+    .eq-col {
+      grid-row: 1;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      align-self: stretch;
+      border-left: 1px solid color-mix(in srgb, var(--theme-ui) 18%, transparent);
+    }
+
+    .eq-bar-track {
+      flex: 1 1 auto;
+      position: relative;
+      margin: 0 8px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: rgba(0, 0, 0, 0);
+    }
+
+    .eq-bar {
+      position: absolute;
+      inset: 0;
+      --level: 0%;
+      background:
+        linear-gradient(to top, transparent 0%, transparent var(--level), rgba(2, 4, 10, 0.677) var(--level), rgb(2, 4, 10) 100%),
+        var(--eq-spectrum);
+    }
+
+    .eq-peak {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 4px;
+      --peak: 0%;
+      bottom: var(--peak);
+      background: #fff;
+      box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.9);
+    }
+
+    .eq-particle {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      pointer-events: none;
+      animation: eqParticleBurst 0.7s ease-out forwards;
+    }
+
+    @keyframes eqParticleBurst {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--px), var(--py)) scale(0.2); opacity: 0; }
+    }
+
+    .eq-freq-label {
+      grid-row: 2;
+      text-align: center;
+      font-family: "VCR", "Martian Mono", monospace;
+      font-size: 20px;
+      letter-spacing: 1px;
+      color: var(--theme-ui);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--theme-ui) 70%, transparent);
+    }
+
+    .eq-freq-label.eq-corner {
+      font-size: 17px;
+      color: var(--theme-ui-dim);
+      text-shadow: none;
+    }
+
+    .viz-stage {
+      position: relative;
+      z-index: 2;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .music-view[data-viz="orbit"] .eq-panel { display: none; }
+    .music-view[data-viz="bars"] .orbit-panel { display: none; }
+    .music-view[data-viz="bars"] .pulse-panel { display: none; }
+    .music-view[data-viz="bars"] .eq-panel { display: grid; flex: 1 1 auto; }
+    .music-view[data-viz="orbit"] .pulse-panel { display: none; }
+    .music-view[data-viz="pulse"] .eq-panel,
+    .music-view[data-viz="pulse"] .orbit-panel { display: none; }
+
+    .orbit-panel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    #orbitCanvas {
+      width: 100%;
+      height: 100%;
+      max-width: min(92vmin, 720px);
+      max-height: 100%;
+      display: block;
+    }
+
+    .pulse-panel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    #pulseCanvas {
+      width: 90%;
+      /* height: 100%;
+      max-width: min(96vmin, 820px);
+      max-height: 100%;
+      display: block; */
+    }
+
+    .viz-switch-hit {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(42%, 420px);
+      height: min(38%, 360px);
+      z-index: 5;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: var(--square-cursor);
+      border-radius: 50%;
+    }
+
+    .viz-switch-hit:focus-visible {
+      outline: 2px dashed rgba(127, 232, 255, 0.45);
+      outline-offset: 4px;
+    }
+
+    .eq-peak-ghost {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 4px;
+      bottom: var(--ghost-peak, 0%);
+      background: var(--theme-ui);
+      box-shadow: 0 0 9px 1px var(--theme-ui);
+      pointer-events: none;
+    }
+
+    .eq-peak-ghost-near { opacity: 0.34; filter: blur(0.4px); }
+    .eq-peak-ghost-mid { opacity: 0.19; filter: blur(0.8px); }
+    .eq-peak-ghost-far { opacity: 0.08; filter: blur(1.4px); }
+
+    .viz-switch-hit.flash {
+      animation: vizTapPulse 420ms ease-out;
+    }
+
+    @keyframes vizTapPulse {
+      0% { box-shadow: inset 0 0 0 0 rgba(127, 232, 255, 0.45); }
+      100% { box-shadow: inset 0 0 80px 20px rgba(127, 232, 255, 0); }
+    }
+
+    /* Hook for future stereo layers (VU rings, tape reels, etc.) */
+    .music-visuals-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ---- Theme Editor Panel ---- */
+    #themeEditor {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(6px);
+      overflow: hidden;
+      font-family: "VCR", "Martian Mono", monospace;
+      color: #7fe8ff;
+      /* flex column so inner modal fills screen exactly */
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #themeEditor.open { display: flex; }
+
+    .te-modal {
+      width: min(1140px, 94vw);
+      height: min(820px, 92vh);
+      display: flex;
+      flex-direction: column;
+      background: rgba(2,4,10,0.96);
+      border: 1px solid rgba(127,232,255,0.3);
+      overflow: hidden;
+    }
+
+    .te-header {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      border-bottom: 1px solid rgba(127,232,255,0.15);
+    }
+    .te-title {
+      font-size: 18px;
+      letter-spacing: 3px;
+      text-shadow: 0 0 10px #7fe8ff;
+    }
+    .te-hint {
+      font-size: 11px;
+      color: rgba(127,232,255,0.4);
+      letter-spacing: 1px;
+    }
+    .te-close {
+      font-family: inherit;
+      font-size: 16px;
+      letter-spacing: 1px;
+      color: #7fe8ff;
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(127,232,255,0.35);
+      padding: 4px 14px;
+      cursor: var(--square-cursor);
+    }
+    .te-close:hover { background: rgba(127,232,255,0.15); }
+
+    /* 3-col × 3-row card grid — fills remaining height */
+    .te-themes-grid {
+      flex: 1 1 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 1px;
+      background: rgba(127,232,255,0.1);
+      overflow: hidden;
+    }
+
+    .te-card {
+      background: rgba(2,4,10,0.95);
+      padding: 10px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow: hidden;
+    }
+    .te-card.active-theme {
+      background: rgba(127,232,255,0.06);
+      outline: 1px solid rgba(127,232,255,0.5);
+      outline-offset: -1px;
+    }
+
+    .te-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .te-theme-name {
+      font-size: 14px;
+      letter-spacing: 2px;
+    }
+    .te-card-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .te-btn {
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: #7fe8ff;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid rgba(127,232,255,0.3);
+      padding: 2px 8px;
+      cursor: var(--square-cursor);
+      white-space: nowrap;
+    }
+    .te-btn:hover { background: rgba(127,232,255,0.15); }
+    .te-btn.activate { border-color: rgba(127,232,255,0.65); color: #b9f8ff; }
+
+    .te-section {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .te-section-label {
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: rgba(127,232,255,0.4);
+    }
+    .te-swatches {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: nowrap;
+    }
+    .te-swatch {
+      width: 26px;
+      height: 26px;
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 2px;
+      cursor: var(--square-cursor);
+      padding: 0;
+      background: none;
+      flex-shrink: 0;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .te-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+    .te-swatch::-webkit-color-swatch { border: none; border-radius: 1px; }
+    .te-swatch:hover { border-color: rgba(127,232,255,0.9); transform: scale(1.15); z-index: 1; }
+
+    .te-spectrum-bar {
+      height: 8px;
+      border-radius: 2px;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="screen">
+    <section class="music-view" id="musicView" data-viz="bars" aria-label="Music stereo display">
+      <div class="music-visuals-layer" id="musicVisualsLayer" aria-hidden="true"></div>
+
+      <div class="music-chrome">
+        <button type="button" class="theme-cycle-btn" id="themeCycleBtn" aria-label="Cycle color theme">THEME</button>
+        <div class="music-status" id="bridgeStatus" data-live="false">BRIDGE …</div>
+      </div>
+
+      <div class="viz-stage">
+        <button type="button" class="viz-switch-hit" id="vizSwitchHit" aria-label="Switch visualizer design"></button>
+
+        <div class="orbit-panel" aria-hidden="true">
+          <canvas id="orbitCanvas" width="800" height="800" aria-label="Circular spectrum visualizer"></canvas>
+        </div>
+
+        <div class="pulse-panel" aria-hidden="true">
+          <canvas id="pulseCanvas" width="800" height="800" aria-label="Radial pulse spectrum visualizer"></canvas>
+        </div>
+
+      <div class="eq-panel">
+        <div class="eq-scale eq-scale-left" aria-hidden="true">
+          <span>10</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>+</span><span class="eq-tick"></span><span>0</span><span class="eq-tick"></span><span>&minus;</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>10</span>
+        </div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar0"></div><div class="eq-peak" id="eqPeak0"></div></div></div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar1"></div><div class="eq-peak" id="eqPeak1"></div></div></div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar2"></div><div class="eq-peak" id="eqPeak2"></div></div></div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar3"></div><div class="eq-peak" id="eqPeak3"></div></div></div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar4"></div><div class="eq-peak" id="eqPeak4"></div></div></div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar5"></div><div class="eq-peak" id="eqPeak5"></div></div></div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar6"></div><div class="eq-peak" id="eqPeak6"></div></div></div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar7"></div><div class="eq-peak" id="eqPeak7"></div></div></div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar8"></div><div class="eq-peak" id="eqPeak8"></div></div></div>
+        <div class="eq-col"><div class="eq-bar-track"><div class="eq-bar" id="eqBar9"></div><div class="eq-peak" id="eqPeak9"></div></div></div>
+        <div class="eq-scale eq-scale-right" aria-hidden="true">
+          <span>10</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>5</span><span class="eq-tick"></span><span class="eq-tick"></span><span class="eq-tick"></span><span>0</span>
+        </div>
+        <span class="eq-freq-label eq-corner">[Fq.]</span>
+        <span class="eq-freq-label">31</span>
+        <span class="eq-freq-label">62</span>
+        <span class="eq-freq-label">125</span>
+        <span class="eq-freq-label">250</span>
+        <span class="eq-freq-label">500</span>
+        <span class="eq-freq-label">1K</span>
+        <span class="eq-freq-label">2K</span>
+        <span class="eq-freq-label">4K</span>
+        <span class="eq-freq-label">8K</span>
+        <span class="eq-freq-label">16K</span>
+        <span class="eq-freq-label eq-corner">[Hz]</span>
+      </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Theme Editor Overlay -->
+  <div id="themeEditor" role="dialog" aria-label="Theme Color Editor">
+    <div class="te-modal">
+      <div class="te-header">
+        <div class="te-title">▸ THEME EDITOR</div>
+        <div class="te-hint">HOLD or RIGHT-CLICK [THEME] to reopen · tap swatch to edit · saves automatically</div>
+        <button class="te-close" id="teCloseBtn">✕</button>
+      </div>
+      <div class="te-themes-grid" id="teThemesGrid">
+        <!-- filled by JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BRIDGE = "http://127.0.0.1:17888";
+    const VIZ_KEY = "qute-music-viz-mode";
+    const THEME_KEY = "qute-music-color-theme";
+    const VIZ_MODES = ["bars", "orbit", "pulse"];
+    const BAND_LABELS = ["31", "62", "125", "250", "500", "1K", "2K", "4K", "8K", "16K"];
+    const SPECTRUM_STOPS = [0, 0.05, 0.1, 0.2, 0.39, 0.7, 1];
+    const THEMES = [
+      {
+        id: "vu",
+        label: "VU",
+        ui: "#7fe8ff",
+        uiDim: "rgba(127, 232, 255, 0.55)",
+        spectrum: ["#b508ff", "#ffffff", "#1100ff", "#00ff33", "#ff0000", "#a162ff", "#800000"],
+        particles: ["#17d4ff", "#39ff6a", "#ffe135", "#ff3b3b"],
+      },
+      {
+        id: "neon",
+        label: "NEON",
+        ui: "#ff2bd6",
+        uiDim: "rgba(255, 43, 214, 0.55)",
+        spectrum: ["#ff2bd6", "#ffffff", "#00fff2", "#39ff6a", "#ffe135", "#ff5c3d", "#4b0082"],
+        particles: ["#ff2bd6", "#00fff2", "#ffe135", "#ffffff"],
+      },
+      {
+        id: "sunset",
+        label: "SUNSET",
+        ui: "#ffb347",
+        uiDim: "rgba(255, 179, 71, 0.55)",
+        spectrum: ["#ff512f", "#ffe259", "#ffffff", "#ff6a88", "#ff0844", "#8e2de2", "#4a00e0"],
+        particles: ["#ff512f", "#ffe259", "#ff6a88", "#8e2de2"],
+      },
+      {
+        id: "toxic",
+        label: "TOXIC",
+        ui: "#b8ff20",
+        uiDim: "rgba(184, 255, 32, 0.55)",
+        spectrum: ["#1a4301", "#a8ff00", "#ffffff", "#d4ff00", "#00ff41", "#adff2f", "#006400"],
+        particles: ["#b8ff20", "#00ff41", "#ffffff", "#adff2f"],
+      },
+      {
+        id: "candy",
+        label: "CANDY",
+        ui: "#7afcff",
+        uiDim: "rgba(122, 252, 255, 0.55)",
+        spectrum: ["#ff0099", "#ff66cc", "#ffffff", "#66ffff", "#3399ff", "#9933ff", "#ff3399"],
+        particles: ["#ff0099", "#66ffff", "#9933ff", "#ffffff"],
+      },
+      {
+        id: "icefire",
+        label: "ICEFIRE",
+        ui: "#b9f8ff",
+        uiDim: "rgba(185, 248, 255, 0.55)",
+        spectrum: ["#061a40", "#00b4d8", "#caf0f8", "#ffffff", "#ffbe0b", "#fb5607", "#9b2226"],
+        particles: ["#00b4d8", "#caf0f8", "#ffbe0b", "#fb5607"],
+      },
+      {
+        id: "ultraviolet",
+        label: "ULTRA",
+        ui: "#d0a2ff",
+        uiDim: "rgba(208, 162, 255, 0.55)",
+        spectrum: ["#240046", "#5a189a", "#c77dff", "#ffffff", "#ff70a6", "#ff006e", "#3a0ca3"],
+        particles: ["#c77dff", "#ff70a6", "#ff006e", "#ffffff"],
+      },
+      {
+        id: "lagoon",
+        label: "LAGOON",
+        ui: "#70ffd7",
+        uiDim: "rgba(112, 255, 215, 0.55)",
+        spectrum: ["#003049", "#006d77", "#00f5d4", "#f1faee", "#ffd166", "#ef476f", "#7209b7"],
+        particles: ["#00f5d4", "#ffd166", "#ef476f", "#f1faee"],
+      },
+      {
+        id: "ember",
+        label: "EMBER",
+        ui: "#ffcf70",
+        uiDim: "rgba(255, 207, 112, 0.55)",
+        spectrum: ["#2b0a0a", "#7f1d1d", "#e85d04", "#ffba08", "#fff3b0", "#ff4d6d", "#5f0f40"],
+        particles: ["#e85d04", "#ffba08", "#ff4d6d", "#fff3b0"],
+      },
+    ];
+
+    const musicView = document.getElementById("musicView");
+    const bridgeStatus = document.getElementById("bridgeStatus");
+    const themeCycleBtn = document.getElementById("themeCycleBtn");
+    const musicVisualsLayer = document.getElementById("musicVisualsLayer");
+    const vizSwitchHit = document.getElementById("vizSwitchHit");
+    const orbitCanvas = document.getElementById("orbitCanvas");
+    const orbitCtx = orbitCanvas.getContext("2d");
+    const pulseCanvas = document.getElementById("pulseCanvas");
+    const pulseCtx = pulseCanvas.getContext("2d");
+
+    //total bar count
+    const EQ_BAR_COUNT = 12;
+    const ORBIT_SEGMENT_COUNT = 15;
+    const EQ_SMOOTHING = 0.7;
+    const eqBars = Array.from({ length: EQ_BAR_COUNT }, (_, i) => document.getElementById(`eqBar${i}`));
+    const eqPeaks = Array.from({ length: EQ_BAR_COUNT }, (_, i) => document.getElementById(`eqPeak${i}`));
+    const eqLevels = new Array(EQ_BAR_COUNT).fill(0);
+    const orbitLevels = new Array(ORBIT_SEGMENT_COUNT).fill(0);
+    const orbitPeaks = new Array(ORBIT_SEGMENT_COUNT).fill(0);
+    const orbitPeakVel = new Array(ORBIT_SEGMENT_COUNT).fill(0);
+    const orbitPeakHistory = Array.from({ length: ORBIT_SEGMENT_COUNT }, () => new Array(20).fill(0));
+    const barPeakHistory = Array.from({ length: EQ_BAR_COUNT }, () => new Array(14).fill(0));
+
+    const PEAK_GRAVITY = 0.0000022;
+    const PEAK_PARTICLE_THRESHOLD = 0.2;
+    let particleColors = THEMES[0].particles;
+    const peakLevels = new Array(EQ_BAR_COUNT).fill(0);
+    const peakVelocity = new Array(EQ_BAR_COUNT).fill(0);
+    let lastPeakTick = performance.now();
+    let lastOrbitPeakTick = performance.now();
+
+    let musicBgFiles = [];
+    let musicBgIndex = 0;
+    let bridgeLive = false;
+    let vizIndex = 0;
+    let themeIndex = 0;
+    let pulseAnimationFrame = 0;
+
+    eqPeaks.forEach((peak) => {
+      const track = peak?.parentElement;
+      if (!track) return;
+      ["near", "mid", "far"].forEach((distance) => {
+        const ghost = document.createElement("div");
+        ghost.className = `eq-peak-ghost eq-peak-ghost-${distance}`;
+        track.appendChild(ghost);
+      });
+    });
+
+    function currentViz() {
+      return VIZ_MODES[vizIndex];
+    }
+
+    function currentTheme() {
+      return THEMES[themeIndex];
+    }
+
+    function spectrumCssGradient(theme) {
+      const stops = theme.spectrum
+        .map((color, i) => `${color} ${(SPECTRUM_STOPS[i] * 100).toFixed(0)}%`)
+        .join(", ");
+      return `linear-gradient(to top, ${stops})`;
+    }
+
+    function applyTheme(theme) {
+      musicView.dataset.theme = theme.id;
+      musicView.style.setProperty("--theme-ui", theme.ui);
+      musicView.style.setProperty("--theme-ui-dim", theme.uiDim);
+      musicView.style.setProperty("--eq-spectrum", spectrumCssGradient(theme));
+      particleColors = theme.particles;
+      themeCycleBtn.textContent = theme.label;
+      refreshStatusLine();
+      if (currentViz() === "orbit") drawOrbitVisualizer();
+      if (currentViz() === "pulse") drawPulseVisualizer();
+    }
+
+    function loadThemePreference() {
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        const idx = THEMES.findIndex((t) => t.id === saved);
+        if (idx >= 0) themeIndex = idx;
+      } catch { /* ignore */ }
+      applyTheme(currentTheme());
+    }
+
+    function cycleTheme() {
+      themeIndex = (themeIndex + 1) % THEMES.length;
+      try {
+        localStorage.setItem(THEME_KEY, currentTheme().id);
+      } catch { /* ignore */ }
+      applyTheme(currentTheme());
+    }
+
+    themeCycleBtn.addEventListener("click", cycleTheme);
+
+    /* ---- Theme Editor ---- */
+    const themeEditor = document.getElementById("themeEditor");
+    const teCloseBtn  = document.getElementById("teCloseBtn");
+    const teGrid      = document.getElementById("teThemesGrid");
+
+    const THEME_CUSTOM_KEY = "qute-music-themes-custom";
+    const SPECTRUM_STOP_LABELS = ["BOT", "5%", "10%", "20%", "39%", "70%", "TOP"];
+    const PARTICLE_LABELS = ["P1", "P2", "P3", "P4"];
+
+    // Load any saved custom theme colors
+    function loadCustomThemes() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(THEME_CUSTOM_KEY) || "{}");
+        THEMES.forEach((t) => {
+          if (saved[t.id]) {
+            const c = saved[t.id];
+            if (c.ui)        t.ui        = c.ui;
+            if (c.uiDim)     t.uiDim     = c.uiDim;
+            if (c.spectrum)  t.spectrum  = c.spectrum;
+            if (c.particles) t.particles = c.particles;
+          }
+        });
+      } catch { /* ignore */ }
+    }
+
+    function saveCustomThemes() {
+      try {
+        const out = {};
+        THEMES.forEach((t) => {
+          out[t.id] = { ui: t.ui, uiDim: t.uiDim, spectrum: [...t.spectrum], particles: [...t.particles] };
+        });
+        localStorage.setItem(THEME_CUSTOM_KEY, JSON.stringify(out));
+      } catch { /* ignore */ }
+    }
+
+    // Convert any CSS color string to #rrggbb for <input type="color">
+    function cssToHex(css) {
+      const el = document.createElement("div");
+      el.style.color = css;
+      document.body.appendChild(el);
+      const computed = getComputedStyle(el).color;
+      document.body.removeChild(el);
+      const m = computed.match(/\d+/g);
+      if (!m || m.length < 3) return "#ffffff";
+      return "#" + m.slice(0, 3).map((n) => parseInt(n).toString(16).padStart(2, "0")).join("");
+    }
+
+    function buildEditorRows() {
+      teGrid.innerHTML = "";
+      THEMES.forEach((theme, tIdx) => {
+        const isActive = tIdx === themeIndex;
+        const card = document.createElement("div");
+        card.className = "te-card" + (isActive ? " active-theme" : "");
+        card.dataset.themeId = theme.id;
+
+        // Helper: build a bare color input swatch (no label text, tooltip only)
+        function makeSwatch(currentColor, tip, onChange) {
+          const inp = document.createElement("input");
+          inp.type = "color";
+          inp.className = "te-swatch";
+          inp.title = tip;
+          inp.value = cssToHex(currentColor);
+          inp.addEventListener("input", (e) => {
+            onChange(e.target.value);
+            if (tIdx === themeIndex) applyTheme(theme);
+            const bar = card.querySelector(".te-spectrum-bar");
+            if (bar) bar.style.background = `linear-gradient(to right, ${theme.spectrum.join(", ")})`;
+          });
+          inp.addEventListener("change", () => saveCustomThemes());
+          return inp;
+        }
+
+        // — Card header: name + buttons —
+        const head = document.createElement("div");
+        head.className = "te-card-head";
+        const nameEl = document.createElement("div");
+        nameEl.className = "te-theme-name";
+        nameEl.textContent = isActive ? `▸ ${theme.label}` : theme.label;
+        const btns = document.createElement("div");
+        btns.className = "te-card-btns";
+        if (!isActive) {
+          const activateBtn = document.createElement("button");
+          activateBtn.className = "te-btn activate";
+          activateBtn.textContent = "USE";
+          activateBtn.addEventListener("click", () => {
+            themeIndex = tIdx;
+            try { localStorage.setItem(THEME_KEY, theme.id); } catch {}
+            applyTheme(theme);
+            buildEditorRows();
+          });
+          btns.appendChild(activateBtn);
+        }
+        const resetBtn = document.createElement("button");
+        resetBtn.className = "te-btn";
+        resetBtn.textContent = "↺";
+        resetBtn.title = "Reset to default";
+        resetBtn.addEventListener("click", () => {
+          const def = THEMES_DEFAULT[tIdx];
+          theme.ui        = def.ui;
+          theme.uiDim     = def.uiDim;
+          theme.spectrum  = [...def.spectrum];
+          theme.particles = [...def.particles];
+          saveCustomThemes();
+          if (tIdx === themeIndex) applyTheme(theme);
+          buildEditorRows();
+        });
+        btns.appendChild(resetBtn);
+        head.appendChild(nameEl);
+        head.appendChild(btns);
+        card.appendChild(head);
+
+        // — UI color row —
+        const uiSec = document.createElement("div");
+        uiSec.className = "te-section";
+        const uiLbl = document.createElement("div");
+        uiLbl.className = "te-section-label";
+        uiLbl.textContent = "UI";
+        const uiRow = document.createElement("div");
+        uiRow.className = "te-swatches";
+        uiRow.appendChild(makeSwatch(theme.ui, "UI glow color", (hex) => {
+          theme.ui = hex;
+          const r = parseInt(hex.slice(1,3),16);
+          const g = parseInt(hex.slice(3,5),16);
+          const b = parseInt(hex.slice(5,7),16);
+          theme.uiDim = `rgba(${r}, ${g}, ${b}, 0.55)`;
+        }));
+        uiSec.appendChild(uiLbl);
+        uiSec.appendChild(uiRow);
+        card.appendChild(uiSec);
+
+        // — Spectrum row —
+        const specSec = document.createElement("div");
+        specSec.className = "te-section";
+        const specLbl = document.createElement("div");
+        specLbl.className = "te-section-label";
+        specLbl.textContent = "SPECTRUM  ← bottom · top →";
+        const specRow = document.createElement("div");
+        specRow.className = "te-swatches";
+        theme.spectrum.forEach((color, sIdx) => {
+          specRow.appendChild(makeSwatch(color, `Spectrum stop ${SPECTRUM_STOP_LABELS[sIdx]}`, (hex) => {
+            theme.spectrum[sIdx] = hex;
+          }));
+        });
+        const bar = document.createElement("div");
+        bar.className = "te-spectrum-bar";
+        bar.style.background = `linear-gradient(to right, ${theme.spectrum.join(", ")})`;
+        specSec.appendChild(specLbl);
+        specSec.appendChild(specRow);
+        specSec.appendChild(bar);
+        card.appendChild(specSec);
+
+        // — Particles row —
+        const partSec = document.createElement("div");
+        partSec.className = "te-section";
+        const partLbl = document.createElement("div");
+        partLbl.className = "te-section-label";
+        partLbl.textContent = "PARTICLES";
+        const partRow = document.createElement("div");
+        partRow.className = "te-swatches";
+        theme.particles.forEach((color, pIdx) => {
+          partRow.appendChild(makeSwatch(color, `Particle color ${pIdx + 1}`, (hex) => {
+            theme.particles[pIdx] = hex;
+          }));
+        });
+        partSec.appendChild(partLbl);
+        partSec.appendChild(partRow);
+        card.appendChild(partSec);
+
+        teGrid.appendChild(card);
+      });
+    }
+
+    function openThemeEditor() {
+      buildEditorRows();
+      themeEditor.classList.add("open");
+    }
+    function closeThemeEditor() {
+      themeEditor.classList.remove("open");
+    }
+
+    teCloseBtn.addEventListener("click", closeThemeEditor);
+    themeEditor.addEventListener("click", (e) => { if (e.target === themeEditor) closeThemeEditor(); });
+
+    // Long-press (500ms) on THEME button opens editor; short click cycles
+    let themeLongPressTimer = null;
+    let themeLongPressFired = false;
+    themeCycleBtn.addEventListener("pointerdown", () => {
+      themeLongPressFired = false;
+      themeLongPressTimer = setTimeout(() => {
+        themeLongPressTimer = null;
+        themeLongPressFired = true;
+        openThemeEditor();
+      }, 500);
+    });
+    themeCycleBtn.addEventListener("pointerup", () => { clearTimeout(themeLongPressTimer); });
+    themeCycleBtn.addEventListener("pointerleave", () => { clearTimeout(themeLongPressTimer); });
+    // Suppress the click that follows a long-press
+    themeCycleBtn.addEventListener("click", (e) => { if (themeLongPressFired) { themeLongPressFired = false; e.stopImmediatePropagation(); } }, true);
+    // Right-click also opens editor
+    themeCycleBtn.addEventListener("contextmenu", (e) => { e.preventDefault(); openThemeEditor(); });
+
+    // Store original defaults BEFORE loading custom overrides
+    const THEMES_DEFAULT = THEMES.map((t) => ({
+      ui: t.ui,
+      uiDim: t.uiDim,
+      spectrum: [...t.spectrum],
+      particles: [...t.particles],
+    }));
+
+    loadCustomThemes();
+
+    function loadVizPreference() {
+      try {
+        const saved = localStorage.getItem(VIZ_KEY);
+        const idx = VIZ_MODES.indexOf(saved);
+        if (idx >= 0) vizIndex = idx;
+      } catch { /* ignore */ }
+      musicView.dataset.viz = currentViz();
+      document.querySelector(".orbit-panel")?.setAttribute("aria-hidden", currentViz() !== "orbit");
+      document.querySelector(".pulse-panel")?.setAttribute("aria-hidden", currentViz() !== "pulse");
+    }
+
+    function refreshStatusLine() {
+      const mode = currentViz() === "bars" ? "BARS" : currentViz() === "orbit" ? "ORBIT" : "PULSE";
+      const bridge = bridgeLive ? "BRIDGE LIVE" : "BRIDGE OFFLINE";
+      bridgeStatus.textContent = `${bridge} · ${mode} · ${currentTheme().label}`;
+    }
+
+    function setBridgeLive(live) {
+      bridgeLive = live;
+      bridgeStatus.dataset.live = live ? "true" : "false";
+      refreshStatusLine();
+    }
+
+    function cycleVisualizer() {
+      vizIndex = (vizIndex + 1) % VIZ_MODES.length;
+      musicView.dataset.viz = currentViz();
+      document.querySelector(".orbit-panel")?.setAttribute("aria-hidden", currentViz() !== "orbit");
+      document.querySelector(".pulse-panel")?.setAttribute("aria-hidden", currentViz() !== "pulse");
+      try {
+        localStorage.setItem(VIZ_KEY, currentViz());
+      } catch { /* ignore */ }
+      refreshStatusLine();
+      if (currentViz() === "orbit") {
+        resizeOrbitCanvas();
+        drawOrbitVisualizer();
+      }
+      if (currentViz() === "pulse") {
+        resizePulseCanvas();
+        drawPulseVisualizer();
+      }
+      vizSwitchHit.classList.remove("flash");
+      void vizSwitchHit.offsetWidth;
+      vizSwitchHit.classList.add("flash");
+    }
+
+    vizSwitchHit.addEventListener("click", cycleVisualizer);
+
+    function spawnEqParticles(barIndex, atPercent) {
+      const track = eqBars[barIndex]?.parentElement;
+      if (!track) return;
+      const count = 4 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < count; i++) {
+        const particle = document.createElement("div");
+        particle.className = "eq-particle";
+        particle.style.left = `calc(${Math.random() * 100}% - 2px)`;
+        particle.style.bottom = atPercent + "%";
+        particle.style.background = particleColors[Math.floor(Math.random() * particleColors.length)];
+        const angle = Math.PI + Math.random() * Math.PI;
+        const dist = 18 + Math.random() * 26;
+        particle.style.setProperty("--px", (Math.cos(angle) * dist).toFixed(1) + "px");
+        particle.style.setProperty("--py", (Math.sin(angle) * dist).toFixed(1) + "px");
+        particle.addEventListener("animationend", () => particle.remove());
+        track.appendChild(particle);
+      }
+    }
+
+    function updatePeaks(target) {
+      const now = performance.now();
+      const dt = Math.min(now - lastPeakTick, 100);
+      lastPeakTick = now;
+      for (let i = 0; i < EQ_BAR_COUNT; i++) {
+        const level = target[i] ?? 0;
+        if (level > peakLevels[i]) {
+          const wasBelowThreshold = peakLevels[i] < PEAK_PARTICLE_THRESHOLD;
+          peakLevels[i] = level;
+          peakVelocity[i] = 0;
+          if (level >= PEAK_PARTICLE_THRESHOLD && wasBelowThreshold) {
+            spawnEqParticles(i, level * 100);
+          }
+        } else {
+          peakVelocity[i] += PEAK_GRAVITY * dt;
+          peakLevels[i] = Math.max(level, peakLevels[i] - peakVelocity[i] * dt);
+        }
+        eqPeaks[i]?.style.setProperty("--peak", (peakLevels[i] * 100).toFixed(1) + "%");
+        barPeakHistory[i].unshift(peakLevels[i]);
+        barPeakHistory[i].pop();
+        const track = eqPeaks[i]?.parentElement;
+        [2, 6, 11].forEach((delay, ghostIndex) => {
+          track?.querySelector(`.eq-peak-ghost-${["near", "mid", "far"][ghostIndex]}`)
+            ?.style.setProperty("--ghost-peak", (barPeakHistory[i][delay] * 100).toFixed(1) + "%");
+        });
+      }
+    }
+
+    function updateOrbitPeaks() {
+      const now = performance.now();
+      const dt = Math.min(now - lastOrbitPeakTick, 100);
+      lastOrbitPeakTick = now;
+      for (let i = 0; i < ORBIT_SEGMENT_COUNT; i++) {
+        const level = orbitLevels[i] ?? 0;
+        if (level > orbitPeaks[i]) {
+          orbitPeaks[i] = level;
+          orbitPeakVel[i] = 0;
+        } else {
+          orbitPeakVel[i] += PEAK_GRAVITY * dt;
+          orbitPeaks[i] = Math.max(level, orbitPeaks[i] - orbitPeakVel[i] * dt);
+        }
+        orbitPeakHistory[i].unshift(orbitPeaks[i]);
+        orbitPeakHistory[i].pop();
+      }
+    }
+
+    function resizeOrbitCanvas() {
+      const rect = orbitCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.floor(rect.width * dpr));
+      const h = Math.max(1, Math.floor(rect.height * dpr));
+      if (orbitCanvas.width !== w || orbitCanvas.height !== h) {
+        orbitCanvas.width = w;
+        orbitCanvas.height = h;
+      }
+    }
+
+    function resizePulseCanvas() {
+      const rect = pulseCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.floor(rect.width * dpr));
+      const h = Math.max(1, Math.floor(rect.height * dpr));
+      if (pulseCanvas.width !== w || pulseCanvas.height !== h) {
+        pulseCanvas.width = w;
+        pulseCanvas.height = h;
+      }
+    }
+
+    function wedgePath(ctx, cx, cy, rInner, rOuter, a0, a1) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, rOuter, a0, a1);
+      ctx.arc(cx, cy, rInner, a1, a0, true);
+      ctx.closePath();
+    }
+
+    function createSpectrumLinearGradient(ctx, cx, cy, angle, rInner, rOuter) {
+      const grad = ctx.createLinearGradient(
+        cx + Math.cos(angle) * rInner,
+        cy + Math.sin(angle) * rInner,
+        cx + Math.cos(angle) * rOuter,
+        cy + Math.sin(angle) * rOuter
+      );
+      const theme = currentTheme();
+      theme.spectrum.forEach((color, idx) => {
+        grad.addColorStop(SPECTRUM_STOPS[idx], color);
+      });
+      return grad;
+    }
+
+    function drawOrbitVisualizer() {
+      resizeOrbitCanvas();
+      const w = orbitCanvas.width;
+      const h = orbitCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const size = Math.min(w, h);
+      const innerR = size * 0.17;
+      const maxOuter = size * 0.44;
+      const slice = (Math.PI * 2) / ORBIT_SEGMENT_COUNT;
+      const gap = slice * 0.1;
+      const startBase = -Math.PI / 2;
+
+      const theme = currentTheme();
+      orbitCtx.clearRect(0, 0, w, h);
+
+      for (let r = 1; r <= 4; r++) {
+        const guideR = innerR + ((maxOuter - innerR) * r) / 4;
+        orbitCtx.beginPath();
+        orbitCtx.arc(cx, cy, guideR, 0, Math.PI * 2);
+        orbitCtx.strokeStyle = theme.ui;
+        orbitCtx.globalAlpha = 0.14;
+        orbitCtx.lineWidth = size * 0.0025;
+        orbitCtx.stroke();
+        orbitCtx.globalAlpha = 1;
+      }
+
+      for (let i = 0; i < ORBIT_SEGMENT_COUNT; i++) {
+        const level = orbitLevels[i];
+        const peak = orbitPeaks[i];
+        const a0 = startBase + i * slice + gap / 2;
+        const a1 = startBase + (i + 1) * slice - gap / 2;
+        const outerR = innerR + (maxOuter - innerR) * Math.min(1, level);
+        const peakR = innerR + (maxOuter - innerR) * Math.min(1, peak);
+        const midA = (a0 + a1) / 2;
+
+
+
+
+
+
+
+
+
+
+        /* Same 0→100 spectrum as bars: gradient spans full track, wedge clips to level. */
+        const fill = createSpectrumLinearGradient(orbitCtx, cx, cy, midA, innerR, maxOuter);
+
+        orbitCtx.save();
+        orbitCtx.shadowColor = theme.ui;
+
+        // Change this blur baground - creates interesting stuff -- 0.4
+        orbitCtx.shadowBlur = size * 0;
+        wedgePath(orbitCtx, cx, cy, innerR, outerR, a0, a1);
+        orbitCtx.fillStyle = fill;
+        orbitCtx.fill();
+
+        if (outerR < maxOuter) {
+          wedgePath(orbitCtx, cx, cy, outerR, maxOuter, a0, a1);
+          orbitCtx.fillStyle = "rgba(2, 4, 10, 0.82)";
+          orbitCtx.fill();
+        }
+        orbitCtx.restore();
+
+
+
+
+
+
+
+        
+// The array [18, 11, 6, 2] controls the delay (frame history) for each of the 4 trailing dots.
+        // Change these numbers to adjust how far behind the dots lag.
+        [19, 9, 2, 1].forEach((delay, trailIndex) => {
+          const trailPeak = orbitPeakHistory[i][delay] || 0;
+          const trailR = innerR + (maxOuter - innerR) * Math.min(1, trailPeak);
+          const trailX = cx + Math.cos(midA) * trailR;
+          const trailY = cy + Math.sin(midA) * trailR;
+          orbitCtx.beginPath();
+          orbitCtx.arc(trailX, trailY, size * (0.009 + trailIndex * 0.002), 0, Math.PI * 2);
+          orbitCtx.fillStyle = theme.ui;
+          // This line controls the dot opacity. 
+          // trailIndex goes from 0 to 3. Increase 0.05 (base) or 0.07 (multiplier) to make them brighter.
+          orbitCtx.globalAlpha = 0.5 + trailIndex * 0.1;
+          orbitCtx.shadowColor = theme.ui;
+          orbitCtx.shadowBlur = size * 90;
+          orbitCtx.fill();
+          orbitCtx.globalAlpha = 1;
+        });
+
+        const peakX = cx + Math.cos(midA) * peakR;
+        const peakY = cy + Math.sin(midA) * peakR;
+        orbitCtx.beginPath();
+        // Changed white ball dot radius from - size * 0.024
+        orbitCtx.arc(peakX, peakY, size * 0.009, 0, Math.PI * 2);
+        orbitCtx.fillStyle = "#fff";
+        orbitCtx.shadowColor = "#fff";
+        orbitCtx.shadowBlur = size * 0;
+        orbitCtx.fill();
+        orbitCtx.shadowBlur = 0;
+
+
+
+
+
+
+
+
+
+
+
+        const labelR = maxOuter + size * 0.045;
+        const lx = cx + Math.cos(midA) * labelR;
+        const ly = cy + Math.sin(midA) * labelR;
+        orbitCtx.font = `${Math.round(size * 0.028)}px "VCR", "Martian Mono", monospace`;
+        orbitCtx.fillStyle = theme.ui;
+        orbitCtx.textAlign = "center";
+        orbitCtx.textBaseline = "middle";
+        if (i % 2 === 0) orbitCtx.fillText(BAND_LABELS[i / 2], lx, ly);
+      }
+
+      const avg =
+        orbitLevels.reduce((sum, v) => sum + v, 0) / ORBIT_SEGMENT_COUNT;
+      const hubR = innerR * (0.55 + avg * 0.35);
+      const hubGrad = orbitCtx.createRadialGradient(cx, cy, 0, cx, cy, hubR);
+      hubGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      hubGrad.addColorStop(0.35, theme.uiDim);
+      hubGrad.addColorStop(1, "rgba(2, 4, 10, 0.05)");
+      orbitCtx.beginPath();
+      orbitCtx.arc(cx, cy, hubR, 0, Math.PI * 2);
+      orbitCtx.fillStyle = hubGrad;
+      orbitCtx.fill();
+      orbitCtx.beginPath();
+      orbitCtx.arc(cx, cy, innerR, 0, Math.PI * 2);
+      orbitCtx.strokeStyle = theme.uiDim;
+      orbitCtx.lineWidth = size * 0.004;
+      orbitCtx.stroke();
+    }
+
+    function drawPulseVisualizer() {
+      resizePulseCanvas();
+      const w = pulseCanvas.width;
+      const h = pulseCanvas.height;
+      const size = Math.min(w, h);
+      const theme = currentTheme();
+      const now = performance.now() / 1000;
+      const avg = orbitLevels.reduce((sum, value) => sum + value, 0) / ORBIT_SEGMENT_COUNT;
+      const bass = (orbitLevels[0] + orbitLevels[1] + orbitLevels[2] + orbitLevels[3]) / 4;
+      const treble = (orbitLevels[15] + orbitLevels[16] + orbitLevels[17] + orbitLevels[18] + orbitLevels[19]) / 5;
+      const pad = size * 0.055;
+      const panelX = (w - size * 0.92) / 2;
+      const panelY = (h - size * 0.74) / 2;
+      const panelW = size * 0.92;
+      const panelH = size * 0.74;
+      const scopeX = panelX + panelW * 0.11;
+      const scopeY = panelY + panelH * 0.33;
+      const scopeW = panelW * 0.78;
+      const scopeH = panelH * 0.30;
+
+      pulseCtx.clearRect(0, 0, w, h);
+      pulseCtx.fillStyle = "rgba(0, 0, 0, 0.72)";
+      pulseCtx.fillRect(0, 0, w, h);
+
+      // Brushed-metal stereo chassis.
+      const body = pulseCtx.createLinearGradient(panelX, panelY, panelX, panelY + panelH);
+      body.addColorStop(0, "#1a1d22");
+      body.addColorStop(0.14, "#454a50");
+      body.addColorStop(0.18, "#121417");
+      body.addColorStop(0.82, "#08090c");
+      body.addColorStop(1, "#35393e");
+      pulseCtx.fillStyle = body;
+      pulseCtx.fillRect(panelX, panelY, panelW, panelH);
+      pulseCtx.strokeStyle = "rgba(255,255,255,0.35)";
+      pulseCtx.lineWidth = size * 0.004;
+      pulseCtx.strokeRect(panelX, panelY, panelW, panelH);
+      for (let y = panelY + 3; y < panelY + panelH; y += 5) {
+        pulseCtx.strokeStyle = `rgba(255,255,255,${y % 10 ? 0.025 : 0.05})`;
+        pulseCtx.beginPath();
+        pulseCtx.moveTo(panelX, y);
+        pulseCtx.lineTo(panelX + panelW, y);
+        pulseCtx.stroke();
+      }
+
+      // Animated tuner window and travelling needle.
+      const tunerX = panelX + panelW * 0.09;
+      const tunerY = panelY + panelH * 0.10;
+      const tunerW = panelW * 0.82;
+      const tunerH = panelH * 0.15;
+      pulseCtx.fillStyle = "#02070a";
+      pulseCtx.fillRect(tunerX, tunerY, tunerW, tunerH);
+      pulseCtx.strokeStyle = theme.uiDim;
+      pulseCtx.strokeRect(tunerX, tunerY, tunerW, tunerH);
+      const station = 88.1 + ((Math.sin(now * 0.22) + 1) * 0.5) * 19.4 + avg * 1.1;
+      pulseCtx.font = `${Math.round(size * 0.05)}px "VCR", monospace`;
+      pulseCtx.textAlign = "left";
+      pulseCtx.fillStyle = theme.ui;
+      pulseCtx.shadowColor = theme.ui;
+      pulseCtx.shadowBlur = size * 0.018;
+      pulseCtx.fillText(`FM ${station.toFixed(1)}`, tunerX + tunerW * 0.035, tunerY + tunerH * 0.68);
+      pulseCtx.shadowBlur = 0;
+      for (let i = 0; i <= 20; i++) {
+        const x = tunerX + tunerW * (i / 20);
+        const tickH = i % 5 === 0 ? tunerH * 0.33 : tunerH * 0.18;
+        pulseCtx.strokeStyle = theme.uiDim;
+        pulseCtx.beginPath();
+        pulseCtx.moveTo(x, tunerY + tunerH - tickH);
+        pulseCtx.lineTo(x, tunerY + tunerH);
+        pulseCtx.stroke();
+      }
+      const needleX = tunerX + tunerW * (0.5 + 0.42 * Math.sin(now * 0.22));
+      pulseCtx.strokeStyle = "#ff4d6d";
+      pulseCtx.lineWidth = size * 0.006;
+      pulseCtx.shadowColor = "#ff4d6d";
+      pulseCtx.shadowBlur = size * 0.02;
+      pulseCtx.beginPath();
+      pulseCtx.moveTo(needleX, tunerY + 2);
+      pulseCtx.lineTo(needleX, tunerY + tunerH - 2);
+      pulseCtx.stroke();
+      pulseCtx.shadowBlur = 0;
+
+      // Oscilloscope glass: moving audio traces and a rolling scan beam.
+      pulseCtx.fillStyle = "#02090a";
+      pulseCtx.fillRect(scopeX, scopeY, scopeW, scopeH);
+      for (let i = 1; i < 8; i++) {
+        const x = scopeX + (scopeW * i) / 8;
+        const y = scopeY + (scopeH * i) / 6;
+        pulseCtx.strokeStyle = "rgba(127,232,255,0.12)";
+        pulseCtx.lineWidth = 1;
+        pulseCtx.beginPath(); pulseCtx.moveTo(x, scopeY); pulseCtx.lineTo(x, scopeY + scopeH); pulseCtx.stroke();
+        if (i < 6) { pulseCtx.beginPath(); pulseCtx.moveTo(scopeX, y); pulseCtx.lineTo(scopeX + scopeW, y); pulseCtx.stroke(); }
+      }
+      const scanX = scopeX + ((now * size * 0.18) % scopeW);
+      const scan = pulseCtx.createLinearGradient(scanX - size * 0.04, 0, scanX + size * 0.04, 0);
+      scan.addColorStop(0, "rgba(0,0,0,0)"); scan.addColorStop(0.5, theme.uiDim); scan.addColorStop(1, "rgba(0,0,0,0)");
+      pulseCtx.fillStyle = scan;
+      pulseCtx.fillRect(scanX - size * 0.04, scopeY, size * 0.08, scopeH);
+      [0, 1].forEach((channel) => {
+        pulseCtx.beginPath();
+        for (let x = 0; x <= scopeW; x += 3) {
+          const p = x / scopeW;
+          const band = orbitLevels[Math.min(ORBIT_SEGMENT_COUNT - 1, Math.floor(p * ORBIT_SEGMENT_COUNT))];
+          const wave = Math.sin(p * Math.PI * (5 + bass * 7) + now * (8 + treble * 11) + channel * 1.6);
+          const wobble = Math.sin(p * Math.PI * 23 - now * 4) * 0.22;
+          const y = scopeY + scopeH * (0.5 + channel * 0.035) + (wave + wobble) * scopeH * (0.07 + band * 0.22);
+          if (x === 0) pulseCtx.moveTo(scopeX + x, y); else pulseCtx.lineTo(scopeX + x, y);
+        }
+        pulseCtx.strokeStyle = channel ? "rgba(255,255,255,0.55)" : theme.ui;
+        pulseCtx.lineWidth = size * (channel ? 0.002 : 0.004);
+        pulseCtx.shadowColor = theme.ui;
+        pulseCtx.shadowBlur = size * 0.012;
+        pulseCtx.stroke();
+      });
+      pulseCtx.shadowBlur = 0;
+
+      // Twin LED VU ladders snap to the bands, while their peak lights hang briefly.
+      const drawVu = (x, mirrored) => {
+        const ledW = panelW * 0.065;
+        const ledH = scopeH / 12;
+        for (let i = 0; i < 11; i++) {
+          const bandIndex = mirrored ? 9 - (i % 10) : i % 10;
+          const energy = eqLevels[bandIndex] || 0;
+          const lit = energy * 11 > i - 0.35;
+          pulseCtx.fillStyle = lit ? theme.spectrum[Math.min(theme.spectrum.length - 1, Math.floor((i / 10) * theme.spectrum.length))] : "rgba(255,255,255,0.08)";
+          pulseCtx.globalAlpha = lit ? 0.65 + 0.35 * Math.sin(now * 14 + i) : 1;
+          pulseCtx.fillRect(x, scopeY + scopeH - (i + 1) * ledH, ledW, ledH * 0.67);
+        }
+        pulseCtx.globalAlpha = 1;
+      };
+      drawVu(panelX + panelW * 0.025, false);
+      drawVu(panelX + panelW * 0.91, true);
+
+      // Lower moving graphic EQ: hot segments chase each other with the live bands.
+      const meterY = panelY + panelH * 0.72;
+      const meterH = panelH * 0.17;
+      for (let i = 0; i < EQ_BAR_COUNT; i++) {
+        const meterW = panelW * 0.056;
+        const x = panelX + panelW * 0.13 + i * panelW * 0.073;
+        const segments = 8;
+        const dancingLevel = Math.min(1, eqLevels[i] + 0.10 * Math.sin(now * 7 + i * 1.7));
+        for (let s = 0; s < segments; s++) {
+          const lit = dancingLevel * segments > s;
+          pulseCtx.fillStyle = lit ? theme.spectrum[Math.min(theme.spectrum.length - 1, Math.floor((s / segments) * theme.spectrum.length))] : "rgba(255,255,255,0.07)";
+          pulseCtx.fillRect(x, meterY + meterH - (s + 1) * (meterH / segments), meterW, meterH / segments - 2);
+        }
+      }
+      pulseCtx.font = `${Math.round(size * 0.018)}px "VCR", monospace`;
+      pulseCtx.textAlign = "center";
+      pulseCtx.fillStyle = theme.ui;
+      pulseCtx.fillText("QUTE AUTO STEREO  ·  LIVE SPECTRUM", w / 2, panelY + panelH * 0.965);
+      pulseCtx.fillText("L", panelX + panelW * 0.058, scopeY - size * 0.018);
+      pulseCtx.fillText("R", panelX + panelW * 0.943, scopeY - size * 0.018);
+    }
+
+    function animatePulse() {
+      if (currentViz() === "pulse") drawPulseVisualizer();
+      pulseAnimationFrame = requestAnimationFrame(animatePulse);
+    }
+
+    function setEqLevels(target) {
+      for (let i = 0; i < EQ_BAR_COUNT; i++) {
+        const level = target[i] ?? 0;
+        eqLevels[i] += (level - eqLevels[i]) * EQ_SMOOTHING;
+      }
+      for (let i = 0; i < ORBIT_SEGMENT_COUNT; i++) {
+        const position = (i * (EQ_BAR_COUNT - 1)) / (ORBIT_SEGMENT_COUNT - 1);
+        const lower = Math.floor(position);
+        const upper = Math.min(EQ_BAR_COUNT - 1, Math.ceil(position));
+        const mix = position - lower;
+        const level = (target[lower] ?? 0) * (1 - mix) + (target[upper] ?? 0) * mix;
+        orbitLevels[i] += (level - orbitLevels[i]) * EQ_SMOOTHING;
+      }
+
+      if (currentViz() === "bars") {
+        for (let i = 0; i < EQ_BAR_COUNT; i++) {
+          eqBars[i]?.style.setProperty("--level", (eqLevels[i] * 100).toFixed(1) + "%");
+        }
+        updatePeaks(target);
+      } else if (currentViz() === "orbit") {
+        updateOrbitPeaks();
+        drawOrbitVisualizer();
+      } else {
+        updateOrbitPeaks();
+        drawPulseVisualizer();
+      }
+    }
+
+    function connectSpectrumBridge() {
+      const source = new EventSource(`${BRIDGE}/events`);
+      source.onopen = () => setBridgeLive(true);
+      source.onerror = () => setBridgeLive(false);
+      source.onmessage = (event) => {
+        setBridgeLive(true);
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.type === "spectrum" && Array.isArray(payload.bands)) {
+            setEqLevels(payload.bands);
+          }
+        } catch {
+          /* ignore malformed frames */
+        }
+      };
+    }
+
+    async function refreshMusicBackgrounds() {
+      try {
+        const res = await fetch(`${BRIDGE}/music-backgrounds`);
+        const files = await res.json();
+        if (Array.isArray(files)) musicBgFiles = files;
+      } catch {
+        /* bridge not running */
+      }
+    }
+
+    function applyMusicBackground() {
+      if (!musicBgFiles.length) {
+        musicView.style.backgroundImage = "none";
+        return;
+      }
+      const file = musicBgFiles[musicBgIndex % musicBgFiles.length];
+      musicBgIndex++;
+      musicView.style.backgroundImage = `url('music-backgrounds/${encodeURIComponent(file)}')`;
+    }
+
+    loadThemePreference();
+    loadVizPreference();
+    refreshStatusLine();
+    if (currentViz() === "orbit") drawOrbitVisualizer();
+    if (currentViz() === "pulse") drawPulseVisualizer();
+    animatePulse();
+    connectSpectrumBridge();
+    refreshMusicBackgrounds().then(applyMusicBackground);
+    setInterval(() => {
+      refreshMusicBackgrounds().then(applyMusicBackground);
+    }, 30000);
+
+    window.addEventListener("resize", () => {
+      if (currentViz() === "orbit") drawOrbitVisualizer();
+      if (currentViz() === "pulse") drawPulseVisualizer();
+    });
+
+    /* Future visuals: append canvases/SVG into #musicVisualsLayer */
+    window.MusicScreen = {
+      musicVisualsLayer,
+      setEqLevels,
+      musicView,
+      cycleVisualizer,
+      cycleTheme,
+      getVizMode: currentViz,
+      getTheme: currentTheme,
+    };
+  </script>
+</body>
+</html>

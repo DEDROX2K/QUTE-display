@@ -36,7 +36,7 @@
     :root {
       /* Calibrated against the physical Toshiba C-690B's visible screen area */
       --box-top: 40px;
-      --box-left: 50px;
+      --box-left: 40px;
       --box-width: 1300px;
       --box-height: 980px;
       --pad: 36px 26px 36px 76px;
@@ -711,7 +711,7 @@
         0 0 0 21px var(--metro-gold);
       display: flex;
       flex-direction: column;
-      padding: 56px 64px 40px;
+      padding: 35px 35px 10px;
     }
 
     .note-page {
@@ -740,7 +740,7 @@
       font-family: "Google Sans", "Chakra Petch", sans-serif;
       font-size: 60px;
       font-weight: 700;
-      line-height: 1.15;
+      line-height: 1;
       letter-spacing: 0;
       text-align: left;
       color: #fff;
@@ -907,7 +907,7 @@
       flex: 1 1 auto;
       position: relative;
       margin: 0 12px;
-      background: rgb(0, 0, 0);
+      background: rgba(0, 0, 0, 0);
     }
 
     .eq-bar {
@@ -915,8 +915,8 @@
       inset: 0;
       --level: 0%;
       background:
-        linear-gradient(to top, transparent 0%, transparent var(--level), rgb(2, 4, 10) var(--level), rgb(2, 4, 10) 100%),
-        linear-gradient(to top, #000000 0%, #ffffff 05%, #00f7ff 10%, #a6ff00 30%, #ff0000 39%, #a162ff 100%);
+        linear-gradient(to top, transparent 0%, transparent var(--level), rgba(2, 4, 10, 0.677) var(--level), rgb(2, 4, 10) 100%),
+        linear-gradient(to top, #b508ff 0%, #ffffff 05%, #1100ff 10%, #00ff33 20%, #ff0000 39%, #a162ff 70%, #800000 100%);
       /* mask-image: repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
       -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
       filter:
@@ -969,6 +969,7 @@
     }
 
     .music-header .note-footer-btn {
+      background-color: #17001f;
       color: #7fe8ff;
       text-shadow: 0 0 10px rgba(127, 232, 255, 0.8);
     }
@@ -977,13 +978,28 @@
        except the one the caret is currently on, which shows raw source —
        swapping the instant you move to another line. */
     .md-line {
-      min-height: 1.5em;
+      /* min-height: 1.5em; */
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
 
+    /* Every rendered line holds exactly one block element. Forcing all of
+       them flush to zero margin here (rather than relying only on the
+       :first-child/:last-child reset below, which a same-specificity,
+       later-declared rule like the heading one used to win against) keeps
+       line-to-line spacing coming from #noteBody's own line-height only —
+       otherwise a heading or list line visibly jumped more than a plain
+       text line. */
     .md-line-rendered > *:first-child { margin-top: 0; }
     .md-line-rendered > *:last-child { margin-bottom: 0; }
+    .md-line-rendered p,
+    .md-line-rendered h1,
+    .md-line-rendered h2,
+    .md-line-rendered h3,
+    .md-line-rendered pre,
+    .md-line-rendered blockquote {
+      margin: 0;
+    }
 
     .md-line-rendered h1,
     .md-line-rendered h2,
@@ -991,7 +1007,6 @@
       color: var(--pink);
       font-family: "Orbitron", sans-serif;
       letter-spacing: 2px;
-      margin: 0.2em 0;
     }
 
     .md-line-rendered strong { color: var(--pink); }
